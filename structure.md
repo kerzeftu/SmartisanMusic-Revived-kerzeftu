@@ -43,18 +43,17 @@
 - 导航布局兼容旧 DataStore，已有用户布局不可被静默重置。
 
 ## 7. 本次改动落点
-- A1：`ui/navigation/NavigationLayout.kt`、`data/settings/NavigationSettingsStore.kt`、`ui/shell/tabs/*`。
-- A2：`data/netease/`、Manifest、Gradle 与网络设置恢复。
-- A3：`data/netease/` 模型、缓存、Repository 与 MediaItem 映射。
-- A4：`ui/cloud/`、`ui/navigation/`、`ui/shell/` 云音乐入口与中性首页。
-- A6：集成迁移、构建与行为验收。
-- A4：`ui/playback/PlaybackPanels.kt`、`ui/playback/PlaybackScreen.kt`、`ui/playback/PlaybackScreenUtils.kt`、`data/settings/*`。
-- A5：`ui/songs/SongSort.kt`、`ui/songs/SongsPage.kt`、歌曲设置/测试。
-- A6：以现有页面与测试范围为准，避免无关重构。
+- 历史 A1–A6：见对应 run 快照与报告；本地图保留其模块边界。
+- 本轮 A1：作者 APK 资源/文案/首页结构只读证据，写入 `.harness/runs/run-20261220-cloud-author-style-v1/T01/`。
+- 本轮 A2：`ui/cloud/CloudMusicPage.kt`、必要的 `CloudMusicModels.kt`，只重排首页入口与内容顺序。
+- 本轮 A3：`ui/cloud/CloudComponents.kt`，复用 Smartisan 视觉组件与 drawable，不引入新 UI 依赖。
+- 本轮 A4：`app/src/test/java/com/smartisan/music/ui/cloud/`，补首页状态/交互回归测试。
+- 本轮 A5：只读集成验收与截图报告，写入 `.harness/runs/run-20261220-cloud-author-style-v1/T05/`。
 
-last_verified_at: 2026-12-19
-verified_at_run: run-20261219-netease-recovery-v1
+last_verified_at: 2026-12-20
+verified_at_run: run-20261220-cloud-author-style-v1
 
 变更历史：
 - 2026-12-19 / run-20261219-cloud-neutral-v1：首次建立地图，记录本地导航/播放/排序落点。
 - 2026-12-19 / run-20261219-netease-recovery-v1：根据作者 APK 证据补充 data/netease、ui/cloud 与网络依赖边界。
+- 2026-12-20 / run-20261220-cloud-author-style-v1：回归作者版云音乐首页结构，限定为首页 UI 小改。

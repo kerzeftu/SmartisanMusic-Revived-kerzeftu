@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "run_id": "run-20261220-cloud-author-style-v1",
+  "phase": "MERGE",
+  "status": "completed",
+  "brief": "brief.v1.md",
+  "prd": ".harness/prd/cloud-home-author-style-refinement.md",
+  "config": {
+    "confirm_mode": "prd_only",
+    "max_parallel": 8,
+    "task_retry": 0,
+    "budget": 5,
+    "declare_scope": true,
+    "coverage": true
+  },
+  "tasks": [
+    {"id":"T01","anchor":"A1","status":"completed","depends_on":[],"owned_paths":[".harness/runs/run-20261220-cloud-author-style-v1/T01/"]},
+    {"id":"T02","anchor":"A2","status":"completed","depends_on":[],"owned_paths":["app/src/main/java/com/smartisan/music/ui/cloud/CloudMusicPage.kt","app/src/main/java/com/smartisan/music/ui/cloud/CloudMusicModels.kt",".harness/runs/run-20261220-cloud-author-style-v1/T02/"]},
+    {"id":"T03","anchor":"A3","status":"completed","depends_on":[],"owned_paths":["app/src/main/java/com/smartisan/music/ui/cloud/CloudComponents.kt",".harness/runs/run-20261220-cloud-author-style-v1/T03/"]},
+    {"id":"T04","anchor":"A4","status":"completed","depends_on":[],"owned_paths":["app/src/test/java/com/smartisan/music/ui/cloud/",".harness/runs/run-20261220-cloud-author-style-v1/T04/"]},
+    {"id":"T05","anchor":"A5","status":"completed","depends_on":[],"owned_paths":[".harness/runs/run-20261220-cloud-author-style-v1/T05/"]}
+  ],
+  "anchors": {
+    "A1":{"tasks":["T01"],"status":"completed"},
+    "A2":{"tasks":["T02"],"status":"completed"},
+    "A3":{"tasks":["T03"],"status":"completed"},
+    "A4":{"tasks":["T04"],"status":"completed"},
+    "A5":{"tasks":["T05"],"status":"completed"}
+  },
+  "dispatch": {"reserved": 5, "started": 5, "completed": 5, "dispatch_key": "cloud-author-style-v1-batch1", "actual_routes": {"T01":"deepseek-official/deepseek-flash/max","T02":"deepseek-official/deepseek-flash/max","T03":"deepseek-official/deepseek-flash/max","T04":"deepseek-official/deepseek-flash/max","T05":"deepseek-official/deepseek-flash/max"}}
+}

@@ -130,6 +130,51 @@ internal fun cloudHomeSections(preference: CloudHomePreference): List<CloudHomeS
     }
 }
 
+/** Group of the compact author-style entries on the cloud home. */
+enum class CloudHomeEntryGroup(val label: String) {
+    Discover("快捷入口"),
+    Mine("我的"),
+}
+
+/** Stable identifiers of the cloud-home entries; each one maps to an existing real callback. */
+enum class CloudHomeEntryId {
+    DailyRecommendation,
+    PlaylistSquare,
+    Fm,
+    ChartsArtists,
+    Radio,
+    DiscoverMusic,
+    MyMusic,
+    Likes,
+    CloudDrive,
+    PlayRank,
+}
+
+/** One compact entry row of the cloud home; [label] and [subtitle] carry the author-style wording. */
+data class CloudHomeEntry(
+    val id: CloudHomeEntryId,
+    val group: CloudHomeEntryGroup,
+    val label: String,
+    val subtitle: String? = null,
+)
+
+/**
+ * Entry order of the author-style cloud home: the discover group first, then the personal group.
+ * Every existing entry callback appears exactly once and no entry invents new data.
+ */
+internal fun cloudHomeEntries(): List<CloudHomeEntry> =
+    listOf(
+        CloudHomeEntry(CloudHomeEntryId.MyMusic, CloudHomeEntryGroup.Discover, "我的云音乐"),
+        CloudHomeEntry(CloudHomeEntryId.DailyRecommendation, CloudHomeEntryGroup.Discover, "每日歌曲推荐"),
+        CloudHomeEntry(CloudHomeEntryId.Fm, CloudHomeEntryGroup.Discover, "私人 FM"),
+        CloudHomeEntry(CloudHomeEntryId.PlaylistSquare, CloudHomeEntryGroup.Discover, "歌单广场"),
+        CloudHomeEntry(CloudHomeEntryId.ChartsArtists, CloudHomeEntryGroup.Discover, "榜单与歌手"),
+    )
+
+/** Entries of one group in author order; unknown groups simply yield an empty list. */
+internal fun cloudHomeEntriesFor(group: CloudHomeEntryGroup): List<CloudHomeEntry> =
+    cloudHomeEntries().filter { it.group == group }
+
 enum class CloudHomePhase {
     Loading,
     Ready,
@@ -149,6 +194,28 @@ data class CloudHomeUiState(
     val notice: CloudUiNotice? = null,
     val refreshing: Boolean = false,
 )
+
+/** Which content block the cloud home renders below its compact entries. */
+enum class CloudHomeContentMode {
+    Loading,
+    Unavailable,
+    Error,
+    Content,
+    Empty,
+}
+
+/**
+ * Maps the home state to its content block with the original rendering precedence:
+ * a phase-only state applies only without a snapshot; any snapshot renders content.
+ */
+internal fun cloudHomeContentMode(state: CloudHomeUiState): CloudHomeContentMode =
+    when {
+        state.phase == CloudHomePhase.Loading && state.snapshot == null -> CloudHomeContentMode.Loading
+        state.phase == CloudHomePhase.Unavailable && state.snapshot == null -> CloudHomeContentMode.Unavailable
+        state.phase == CloudHomePhase.Error && state.snapshot == null -> CloudHomeContentMode.Error
+        state.snapshot != null -> CloudHomeContentMode.Content
+        else -> CloudHomeContentMode.Empty
+    }
 
 enum class CloudSearchPhase {
     Idle,

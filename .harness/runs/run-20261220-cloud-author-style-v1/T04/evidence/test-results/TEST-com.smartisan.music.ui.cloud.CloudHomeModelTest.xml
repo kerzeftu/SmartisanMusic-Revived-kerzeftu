@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.smartisan.music.ui.cloud.CloudHomeModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-19T20:10:34.023Z" hostname="FTU" time="0.009">
+  <properties/>
+  <testcase name="failureAndUnavailableWithoutSnapshotNeverBecomeContentOrEmptyLibrary" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.003"/>
+  <testcase name="contentModeNeverTreatsUnloadedOrFailedStateAsContent" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.001"/>
+  <testcase name="loadingStateIsShownUntilSourceResponds" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.001"/>
+  <testcase name="homeSectionOrderPerPreferenceIsStableAndHasNoDuplicates" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.0"/>
+  <testcase name="staleResultIsOfflineContentWithNoticeAndSignedOutProfileIsNotInvented" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.0"/>
+  <testcase name="refreshKeepsPreviousSnapshotAndShowsNoticeOnFailure" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.0"/>
+  <testcase name="inFlightRefreshDoesNotHideLoadedContent" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.001"/>
+  <testcase name="emptySuccessRemainsAnEmptyLibraryWithoutFabricatedContent" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.001"/>
+  <testcase name="homeEntriesAreUniqueOrderedAndGroupedForCompactHome" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.0"/>
+  <testcase name="homeEntryCountsMatchGroupLabels" classname="com.smartisan.music.ui.cloud.CloudHomeModelTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

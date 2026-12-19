@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -454,34 +453,39 @@ private fun CloudHomeScreen(
             item { Spacer(Modifier.height(4.dp)) }
             item { CloudSearchEntry(onClick = onSearch) }
             item { CloudAccountRow(profile = profile, onClick = onLogin) }
-            item {
-                CloudEntryGrid(
+
+            val entries = cloudHomeEntries()
+            item(key = "home_entry_group_quick_nav") {
+                CloudEntryGroup(
                     entries =
-                        listOf(
-                            CloudEntryItem(stringResource(R.string.cloud_entry_recommend), "随日期更新", onOpenDaily),
-                            CloudEntryItem(stringResource(R.string.cloud_entry_playlists), "分类发现", onOpenPlaylistSquare),
-                            CloudEntryItem(stringResource(R.string.cloud_entry_radio), "私人 FM", onOpenFm),
-                            CloudEntryItem(stringResource(R.string.cloud_entry_artists), "排行榜与歌手", onOpenChartsArtists),
-                            CloudEntryItem(stringResource(R.string.cloud_entry_mine), "歌单云盘记录", onOpenMyMusic),
-                        ),
+                        entries.map { entry ->
+                            CloudEntryItem(
+                                label = entry.label,
+                                subtitle = entry.subtitle.orEmpty(),
+                                onClick =
+                                    when (entry.id) {
+                                        CloudHomeEntryId.DailyRecommendation -> onOpenDaily
+                                        CloudHomeEntryId.PlaylistSquare -> onOpenPlaylistSquare
+                                        CloudHomeEntryId.Fm -> onOpenFm
+                                        CloudHomeEntryId.ChartsArtists -> onOpenChartsArtists
+                                        CloudHomeEntryId.Radio -> onOpenRadio
+                                        CloudHomeEntryId.DiscoverMusic -> onOpenDiscover
+                                        CloudHomeEntryId.MyMusic -> onOpenMyMusic
+                                        CloudHomeEntryId.Likes -> onOpenLikes
+                                        CloudHomeEntryId.CloudDrive -> onOpenCloudDrive
+                                        CloudHomeEntryId.PlayRank -> onOpenPlayRank
+                                    },
+                            )
+                        },
                 )
-            }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { CloudKeywordChip("发现音乐", onClick = onOpenDiscover) }
-                    item { CloudKeywordChip("电台", onClick = onOpenRadio) }
-                    item { CloudKeywordChip("云盘", onClick = onOpenCloudDrive) }
-                    item { CloudKeywordChip("喜欢歌曲", onClick = onOpenLikes) }
-                    item { CloudKeywordChip("听歌排行", onClick = onOpenPlayRank) }
-                }
             }
             item { CloudHomePreferenceSelector(preference = preference, onPreferenceChange = onPreferenceChange) }
 
             val snapshot = state.snapshot
-            when {
-                state.phase == CloudHomePhase.Loading && snapshot == null ->
+            when (cloudHomeContentMode(state)) {
+                CloudHomeContentMode.Loading ->
                     item { CloudLoadingRow("正在加载云音乐") }
-                state.phase == CloudHomePhase.Unavailable && snapshot == null ->
+                CloudHomeContentMode.Unavailable ->
                     item {
                         CloudStateCard(
                             title = "云音乐暂未接入",
@@ -490,7 +494,7 @@ private fun CloudHomeScreen(
                             onAction = onRefresh,
                         )
                     }
-                state.phase == CloudHomePhase.Error && snapshot == null ->
+                CloudHomeContentMode.Error ->
                     item {
                         CloudStateCard(
                             title = "加载失败",
@@ -499,7 +503,7 @@ private fun CloudHomeScreen(
                             onAction = onRefresh,
                         )
                     }
-                snapshot != null -> {
+                CloudHomeContentMode.Content -> if (snapshot != null) {
                     if (state.refreshing) item { CloudLoadingRow("正在刷新云音乐") }
                     state.notice?.let { notice ->
                         item {
@@ -518,7 +522,18 @@ private fun CloudHomeScreen(
                             CloudHomeSection.RecentTracks -> {
                                 item { CloudSectionHeader(title = "最近播放", subtitle = "按最近播放时间排序") }
                                 if (snapshot.recentTracks.isEmpty()) {
-                                    item { CloudStateCard("还没有最近播放", "登录云音乐并开始收听，记录会出现在这里。") }
+                                    item {
+                                        if (profile == null) {
+                                            CloudStateCard(
+                                                title = "登录后同步最近播放",
+                                                message = "登录云音乐并开始收听，记录会出现在这里。",
+                                                actionLabel = "去登录",
+                                                onAction = onLogin,
+                                            )
+                                        } else {
+                                            CloudStateCard("还没有最近播放", "开始收听云音乐后，记录会出现在这里。")
+                                        }
+                                    }
                                 } else {
                                     items(snapshot.recentTracks) { track ->
                                         CloudTrackRow(
@@ -533,14 +548,25 @@ private fun CloudHomeScreen(
                                 val daily = snapshot.dailyRecommendation
                                 item {
                                     CloudSectionHeader(
-                                        title = "每日推荐",
+                                        title = "每日歌曲推荐",
                                         subtitle = daily?.dateLabel,
                                         actionLabel = "查看全部",
                                         onAction = onOpenDaily,
                                     )
                                 }
                                 if (daily == null || daily.tracks.isEmpty()) {
-                                    item { CloudStateCard("暂无每日推荐", "每日推荐随日期更新，稍后再来看看。") }
+                                    item {
+                                        if (profile == null) {
+                                            CloudStateCard(
+                                                title = "登录后查看每日推荐",
+                                                message = "每日推荐根据你的音乐口味生成，登录云音乐账号后即可查看。",
+                                                actionLabel = "去登录",
+                                                onAction = onLogin,
+                                            )
+                                        } else {
+                                            CloudStateCard("暂无每日推荐", "每日推荐随日期更新，稍后再来看看。")
+                                        }
+                                    }
                                 } else {
                                     item {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -557,7 +583,18 @@ private fun CloudHomeScreen(
                             CloudHomeSection.RecentCollections -> {
                                 item { CloudSectionHeader(title = "我的歌单与专辑", subtitle = "最近打开") }
                                 if (snapshot.recentCollections.isEmpty()) {
-                                    item { CloudStateCard("还没有收藏内容", "登录云音乐后同步歌单与专辑。") }
+                                    item {
+                                        if (profile == null) {
+                                            CloudStateCard(
+                                                title = "登录后同步我的歌单",
+                                                message = "登录云音乐后同步歌单与专辑。",
+                                                actionLabel = "去登录",
+                                                onAction = onLogin,
+                                            )
+                                        } else {
+                                            CloudStateCard("还没有收藏内容", "打开歌单或专辑后会出现在这里。")
+                                        }
+                                    }
                                 } else {
                                     item {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -573,9 +610,20 @@ private fun CloudHomeScreen(
                                 }
                             }
                             CloudHomeSection.Explore -> {
-                                item { CloudSectionHeader(title = "探索", subtitle = "推荐分类与歌单") }
+                                item { CloudSectionHeader(title = "推荐歌单", subtitle = "分类与推荐") }
                                 if (snapshot.exploreKeywords.isEmpty() && snapshot.recommendedPlaylists.isEmpty()) {
-                                    item { CloudStateCard("暂无探索内容", "接入云音乐后展示推荐分类。") }
+                                    item {
+                                        if (profile == null) {
+                                            CloudStateCard(
+                                                title = "登录后查看推荐",
+                                                message = "登录云音乐后同步推荐歌单与分类。",
+                                                actionLabel = "去登录",
+                                                onAction = onLogin,
+                                            )
+                                        } else {
+                                            CloudStateCard("暂无推荐内容", "稍后再来看看推荐歌单与分类。")
+                                        }
+                                    }
                                 } else {
                                     if (snapshot.exploreKeywords.isNotEmpty()) {
                                         item {
@@ -586,18 +634,27 @@ private fun CloudHomeScreen(
                                             }
                                         }
                                     }
-                                    items(snapshot.recommendedPlaylists) { collection ->
-                                        CloudCollectionRow(
-                                            collection = collection,
-                                            onClick = { onOpenCollection(collection.kind, collection.id, collection.title) },
-                                        )
+                                    if (snapshot.recommendedPlaylists.isNotEmpty()) {
+                                        item {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                items(snapshot.recommendedPlaylists) { collection ->
+                                                    CloudCollectionRow(
+                                                        collection = collection,
+                                                        modifier = Modifier.width(240.dp),
+                                                        onClick = {
+                                                            onOpenCollection(collection.kind, collection.id, collection.title)
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-                else ->
+                CloudHomeContentMode.Empty ->
                     item {
                         CloudStateCard(
                             title = "暂无内容",
@@ -609,6 +666,15 @@ private fun CloudHomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun CloudHomeEntryGroupHeader(label: String) {
+    BasicText(
+        text = label,
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp, start = 2.dp),
+        style = TextStyle(color = colorResource(R.color.text_tertiary), fontSize = 12.sp, fontWeight = FontWeight.Medium),
+    )
 }
 
 @Composable

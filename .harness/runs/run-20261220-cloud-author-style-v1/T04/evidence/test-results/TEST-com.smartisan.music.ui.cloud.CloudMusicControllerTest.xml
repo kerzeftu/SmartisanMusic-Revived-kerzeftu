@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.smartisan.music.ui.cloud.CloudMusicControllerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-19T20:10:34.032Z" hostname="FTU" time="0.003">
+  <properties/>
+  <testcase name="searchFailureAndCollectionRequestsAreNotFabricated" classname="com.smartisan.music.ui.cloud.CloudMusicControllerTest" time="0.001"/>
+  <testcase name="homeSortsRecentContentAndKeepsStaleDataAsOffline" classname="com.smartisan.music.ui.cloud.CloudMusicControllerTest" time="0.001"/>
+  <testcase name="searchTrimsQueryAndReturnsToIdleForBlankInput" classname="com.smartisan.music.ui.cloud.CloudMusicControllerTest" time="0.0"/>
+  <testcase name="unavailableSourceNeverBecomesAnEmptyLibrary" classname="com.smartisan.music.ui.cloud.CloudMusicControllerTest" time="0.001"/>
+  <testcase name="homePreferenceIsPersistedThroughTheStore" classname="com.smartisan.music.ui.cloud.CloudMusicControllerTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
