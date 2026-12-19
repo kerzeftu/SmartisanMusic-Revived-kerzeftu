@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.smartisan.music.R
 import com.smartisan.music.ui.components.SmartisanTitleBar
 import com.smartisan.music.ui.components.SmartisanTitleBarAction
+import com.smartisan.music.ui.components.rememberSmartisanDrawablePainter
 import com.smartisan.music.ui.components.smartisanClick
 
 @Composable
@@ -202,7 +203,7 @@ internal fun CloudArtworkPlaceholder(modifier: Modifier = Modifier, size: Dp = 4
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            painter = painterResource(R.drawable.tabbar_album_selector),
+            painter = rememberSmartisanDrawablePainter(R.drawable.tabbar_album_selector),
             contentDescription = null,
             modifier = Modifier.fillMaxSize(0.55f),
             alpha = 0.35f,
