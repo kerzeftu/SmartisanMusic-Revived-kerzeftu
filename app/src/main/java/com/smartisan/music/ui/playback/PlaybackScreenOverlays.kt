@@ -15,6 +15,7 @@ internal fun PlaybackMoreActionOverlays(
     sleepTimerActive: Boolean,
     addToPlaylistEnabled: Boolean,
     shareEnabled: Boolean,
+    commentsEnabled: Boolean,
     showSleepTimerDialog: Boolean,
     sleepTimerState: PlaybackSleepTimerState,
     bottomInsetPx: Int,
@@ -26,6 +27,7 @@ internal fun PlaybackMoreActionOverlays(
     onLyricsToggle: () -> Unit,
     onScratchToggle: () -> Unit,
     onDeleteClick: () -> Unit,
+    onCommentsClick: () -> Unit,
     onDismissMorePanel: () -> Unit,
     onSleepTimerDismiss: () -> Unit,
     onSleepTimerDurationSelected: (Long) -> Unit,
@@ -38,6 +40,7 @@ internal fun PlaybackMoreActionOverlays(
         sleepTimerActive = sleepTimerActive,
         addToPlaylistEnabled = addToPlaylistEnabled,
         shareEnabled = shareEnabled,
+        commentsEnabled = commentsEnabled,
         callbacks =
             PlaybackMoreActionCallbacks(
                 onAddToPlaylistClick = onAddToPlaylistClick,
@@ -48,6 +51,7 @@ internal fun PlaybackMoreActionOverlays(
                 onSleepTimerClick = onSleepTimerClick,
                 onScratchToggle = onScratchToggle,
                 onDeleteClick = onDeleteClick,
+                onCommentsClick = onCommentsClick,
                 onDismissRequest = onDismissMorePanel,
             ),
         modifier = Modifier.fillMaxSize().zIndex(8f),

@@ -49,6 +49,8 @@ import com.smartisan.music.data.settings.*
 import com.smartisan.music.launcher.AppIcon
 import com.smartisan.music.ui.components.*
 import com.smartisan.music.ui.navigation.*
+import com.smartisan.music.ui.settings.cloud.NeteaseOnlineSettingsController
+import com.smartisan.music.ui.settings.cloud.NeteaseOnlineSettingsSection
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -60,6 +62,9 @@ internal fun SettingsRootPage(
     navigationSettings: NavigationSettings,
     themeMode: ThemeMode,
     appIcon: AppIcon,
+    onlineSettingsController: NeteaseOnlineSettingsController,
+    onOnlineAccountClick: (() -> Unit)?,
+    onOnlineAudioQualityClick: () -> Unit,
     onClose: () -> Unit,
     onScratchEnabledChange: (Boolean) -> Unit,
     onHidePlayerAxisEnabledChange: (Boolean) -> Unit,
@@ -72,6 +77,11 @@ internal fun SettingsRootPage(
     modifier: Modifier = Modifier,
 ) {
     SettingsScaffold(active, stringResource(R.string.setting), onClose, modifier, complete = true) {
+        NeteaseOnlineSettingsSection(
+            controller = onlineSettingsController,
+            onAccountClick = onOnlineAccountClick,
+            onAudioQualityClick = onOnlineAudioQualityClick,
+        )
         SettingsSection(R.string.settings_section_playback) {
             SettingsValueRow(
                 R.string.audio_fx,

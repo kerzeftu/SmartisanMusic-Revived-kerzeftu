@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartisan.music.R
+import com.smartisan.music.ui.cloud.login.NeteaseWebViewLoginScreen
 import kotlinx.coroutines.launch
 
 /** In-page destinations of the CloudMusic tab; no new navigation destinations are added to the bottom bar. */
@@ -41,9 +44,39 @@ private sealed interface CloudPage {
 
     data object Login : CloudPage
 
+    data object WebLogin : CloudPage
+
     data object Daily : CloudPage
 
     data class Collection(val kind: CloudCollectionKind, val id: String, val title: String) : CloudPage
+
+    data object Discover : CloudPage
+
+    data object PlaylistSquare : CloudPage
+
+    data object ChartsArtists : CloudPage
+
+    data class Artist(val id: String, val name: String) : CloudPage
+
+    data object MyMusic : CloudPage
+
+    data object Likes : CloudPage
+
+    data object CloudDrive : CloudPage
+
+    data object PlayRank : CloudPage
+
+    data object Fm : CloudPage
+
+    data object Radio : CloudPage
+
+    data class TrackActions(val track: CloudTrack) : CloudPage
+
+    data class Comments(val songId: String, val songTitle: String) : CloudPage
+
+    data class Wiki(val songId: String, val songTitle: String) : CloudPage
+
+    data class Memory(val songId: String, val songTitle: String) : CloudPage
 }
 
 /**
@@ -59,8 +92,10 @@ fun CloudMusicPage(
 ) {
     val context = LocalContext.current
     val source = rememberCloudMusicUiSource()
+    val authRepository = (source as? NeteaseCloudMusicUiSource)?.authRepository
     val preferenceStore = remember(context) { SharedPreferencesCloudHomePreferenceStore(context.applicationContext) }
     val controller = remember(source, preferenceStore) { CloudMusicController(source, preferenceStore) }
+    val subpageController = remember(source) { CloudSubpageController(source) }
     val scope = rememberCoroutineScope()
 
     val homeState by controller.homeState.collectAsState()
@@ -71,23 +106,39 @@ fun CloudMusicPage(
 
     val stack = remember { mutableStateListOf<CloudPage>(CloudPage.Home) }
     val pop = { stack.removeAt(stack.lastIndex); Unit }
-    val openSearch: (String?) -> Unit = { query ->
-        stack.add(CloudPage.Search(query))
+    val push: (CloudPage) -> Unit = { page ->
+        stack.add(page)
         Unit
     }
-    val openLogin: () -> Unit = {
-        stack.add(CloudPage.Login)
-        Unit
-    }
-    val openDaily: () -> Unit = {
-        stack.add(CloudPage.Daily)
-        Unit
-    }
+    val openSearch: (String?) -> Unit = { query -> push(CloudPage.Search(query)) }
+    val openLogin: () -> Unit = { push(CloudPage.Login) }
+    val openWebLogin: (() -> Unit)? =
+        authRepository?.let {
+            {
+                push(CloudPage.WebLogin)
+                Unit
+            }
+        }
+    val openDaily: () -> Unit = { push(CloudPage.Daily) }
     val openCollection: (CloudCollectionKind, String, String) -> Unit = { kind, id, title ->
-        stack.add(CloudPage.Collection(kind, id, title))
+        push(CloudPage.Collection(kind, id, title))
         scope.launch { controller.loadCollection(CloudCollectionRequest(kind, id, title)) }
         Unit
     }
+    val openDiscover: () -> Unit = { push(CloudPage.Discover) }
+    val openPlaylistSquare: () -> Unit = { push(CloudPage.PlaylistSquare) }
+    val openChartsArtists: () -> Unit = { push(CloudPage.ChartsArtists) }
+    val openArtist: (String, String) -> Unit = { id, name -> push(CloudPage.Artist(id, name)) }
+    val openMyMusic: () -> Unit = { push(CloudPage.MyMusic) }
+    val openLikes: () -> Unit = { push(CloudPage.Likes) }
+    val openCloudDrive: () -> Unit = { push(CloudPage.CloudDrive) }
+    val openPlayRank: () -> Unit = { push(CloudPage.PlayRank) }
+    val openFm: () -> Unit = { push(CloudPage.Fm) }
+    val openRadio: () -> Unit = { push(CloudPage.Radio) }
+    val openTrackActions: (CloudTrack) -> Unit = { track -> push(CloudPage.TrackActions(track)) }
+    val openComments: (String, String) -> Unit = { id, title -> push(CloudPage.Comments(id, title)) }
+    val openWiki: (String, String) -> Unit = { id, title -> push(CloudPage.Wiki(id, title)) }
+    val openMemory: (String, String) -> Unit = { id, title -> push(CloudPage.Memory(id, title)) }
     val runSearch: (String) -> Unit = { query ->
         scope.launch { controller.search(query) }
         Unit
@@ -119,7 +170,11 @@ fun CloudMusicPage(
                 controller.cancelLogin()
                 pop()
             }
-            CloudPage.Daily -> pop()
+            is CloudPage.Comments -> {
+                subpageController.clearComments()
+                pop()
+            }
+            else -> pop()
         }
     }
 
@@ -144,6 +199,16 @@ fun CloudMusicPage(
                     onOpenCollection = { kind, id, title -> openCollection(kind, id, title) },
                     onOpenDaily = openDaily,
                     onOpenKeyword = { keyword -> openSearch(keyword) },
+                    onOpenDiscover = openDiscover,
+                    onOpenPlaylistSquare = openPlaylistSquare,
+                    onOpenFm = openFm,
+                    onOpenChartsArtists = openChartsArtists,
+                    onOpenMyMusic = openMyMusic,
+                    onOpenRadio = openRadio,
+                    onOpenCloudDrive = openCloudDrive,
+                    onOpenLikes = openLikes,
+                    onOpenPlayRank = openPlayRank,
+                    onOpenTrackActions = openTrackActions,
                     bottomContentPadding = bottomContentPadding,
                     onTrackPlay = onTrackPlay,
                     onRootBack = onRootBack,
@@ -156,6 +221,7 @@ fun CloudMusicPage(
                     onBack = pop,
                     onOpenCollection = { kind, id, title -> openCollection(kind, id, title) },
                     onTrackPlay = onTrackPlay,
+                    onOpenTrackActions = openTrackActions,
                     bottomContentPadding = bottomContentPadding,
                 )
             CloudPage.Login ->
@@ -164,12 +230,35 @@ fun CloudMusicPage(
                     fallbackProfile = displayProfile,
                     onRequestLogin = controller::requestLogin,
                     onCancelLogin = controller::cancelLogin,
+                    onWebLogin = openWebLogin,
                     onBack = pop,
                 )
+            CloudPage.WebLogin -> {
+                if (authRepository != null) {
+                    NeteaseWebViewLoginScreen(
+                        auth = authRepository,
+                        onBack = pop,
+                        onSuccess = {
+                            scope.launch { controller.refreshHome() }
+                            pop()
+                        },
+                    )
+                } else {
+                    CloudStateCard(
+                        title = "云音乐暂未接入",
+                        message = "网页登录服务尚未接入，完成接入后即可使用账号登录。",
+                        actionLabel = "返回",
+                        onAction = pop,
+                    )
+                }
+            }
             CloudPage.Daily ->
                 CloudDailyScreen(
                     daily = homeState.snapshot?.dailyRecommendation,
+                    profile = displayProfile,
+                    onLogin = openLogin,
                     onTrackPlay = onTrackPlay,
+                    onOpenTrackActions = openTrackActions,
                     onBack = pop,
                     bottomContentPadding = bottomContentPadding,
                 )
@@ -190,6 +279,136 @@ fun CloudMusicPage(
                         }
                     },
                     onTrackPlay = onTrackPlay,
+                    onOpenTrackActions = openTrackActions,
+                    onBack = pop,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.Discover ->
+                CloudDiscoverScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenCollection = openCollection,
+                    onOpenArtist = openArtist,
+                    onOpenDaily = openDaily,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.PlaylistSquare ->
+                CloudPlaylistSquareScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenCollection = openCollection,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.ChartsArtists ->
+                CloudChartsArtistsScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenCollection = openCollection,
+                    onOpenArtist = openArtist,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            is CloudPage.Artist ->
+                CloudArtistScreen(
+                    artistId = page.id,
+                    fallbackName = page.name,
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenCollection = openCollection,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.MyMusic ->
+                CloudMyMusicScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onLogin = openLogin,
+                    onOpenCollection = openCollection,
+                    onOpenArtist = openArtist,
+                    onOpenLikes = openLikes,
+                    onOpenCloudDrive = openCloudDrive,
+                    onOpenPlayRank = openPlayRank,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.Likes ->
+                CloudLikesScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onLogin = openLogin,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.CloudDrive ->
+                CloudCloudDriveScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onLogin = openLogin,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.PlayRank ->
+                CloudPlayRankScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onLogin = openLogin,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.Fm ->
+                CloudFmScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            CloudPage.Radio ->
+                CloudRadioScreen(
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenTrackActions = openTrackActions,
+                    onTrackPlay = onTrackPlay,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            is CloudPage.TrackActions ->
+                CloudTrackActionsScreen(
+                    track = page.track,
+                    onBack = pop,
+                    onPlay = onTrackPlay?.let { play -> { play(page.track); pop() } },
+                    onComments = { openComments(page.track.id, page.track.title) },
+                    onWiki = { openWiki(page.track.id, page.track.title) },
+                    onMemory = { openMemory(page.track.id, page.track.title) },
+                    bottomContentPadding = bottomContentPadding,
+                )
+            is CloudPage.Comments ->
+                CloudCommentsScreen(
+                    songId = page.songId,
+                    songTitle = page.songTitle,
+                    controller = subpageController,
+                    onBack = pop,
+                    bottomContentPadding = bottomContentPadding,
+                )
+            is CloudPage.Wiki ->
+                CloudWikiScreen(
+                    songId = page.songId,
+                    songTitle = page.songTitle,
+                    controller = subpageController,
+                    onBack = pop,
+                    onOpenMemory = { openMemory(page.songId, page.songTitle) },
+                    bottomContentPadding = bottomContentPadding,
+                )
+            is CloudPage.Memory ->
+                CloudMemoryScreen(
+                    songId = page.songId,
+                    songTitle = page.songTitle,
+                    controller = subpageController,
                     onBack = pop,
                     bottomContentPadding = bottomContentPadding,
                 )
@@ -209,6 +428,16 @@ private fun CloudHomeScreen(
     onOpenCollection: (CloudCollectionKind, String, String) -> Unit,
     onOpenDaily: () -> Unit,
     onOpenKeyword: (String) -> Unit,
+    onOpenDiscover: () -> Unit,
+    onOpenPlaylistSquare: () -> Unit,
+    onOpenFm: () -> Unit,
+    onOpenChartsArtists: () -> Unit,
+    onOpenMyMusic: () -> Unit,
+    onOpenRadio: () -> Unit,
+    onOpenCloudDrive: () -> Unit,
+    onOpenLikes: () -> Unit,
+    onOpenPlayRank: () -> Unit,
+    onOpenTrackActions: (CloudTrack) -> Unit,
     bottomContentPadding: Dp,
     onTrackPlay: ((CloudTrack) -> Unit)?,
     onRootBack: (() -> Unit)?,
@@ -225,6 +454,27 @@ private fun CloudHomeScreen(
             item { Spacer(Modifier.height(4.dp)) }
             item { CloudSearchEntry(onClick = onSearch) }
             item { CloudAccountRow(profile = profile, onClick = onLogin) }
+            item {
+                CloudEntryGrid(
+                    entries =
+                        listOf(
+                            CloudEntryItem(stringResource(R.string.cloud_entry_recommend), "随日期更新", onOpenDaily),
+                            CloudEntryItem(stringResource(R.string.cloud_entry_playlists), "分类发现", onOpenPlaylistSquare),
+                            CloudEntryItem(stringResource(R.string.cloud_entry_radio), "私人 FM", onOpenFm),
+                            CloudEntryItem(stringResource(R.string.cloud_entry_artists), "排行榜与歌手", onOpenChartsArtists),
+                            CloudEntryItem(stringResource(R.string.cloud_entry_mine), "歌单云盘记录", onOpenMyMusic),
+                        ),
+                )
+            }
+            item {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item { CloudKeywordChip("发现音乐", onClick = onOpenDiscover) }
+                    item { CloudKeywordChip("电台", onClick = onOpenRadio) }
+                    item { CloudKeywordChip("云盘", onClick = onOpenCloudDrive) }
+                    item { CloudKeywordChip("喜欢歌曲", onClick = onOpenLikes) }
+                    item { CloudKeywordChip("听歌排行", onClick = onOpenPlayRank) }
+                }
+            }
             item { CloudHomePreferenceSelector(preference = preference, onPreferenceChange = onPreferenceChange) }
 
             val snapshot = state.snapshot
@@ -271,7 +521,11 @@ private fun CloudHomeScreen(
                                     item { CloudStateCard("还没有最近播放", "登录云音乐并开始收听，记录会出现在这里。") }
                                 } else {
                                     items(snapshot.recentTracks) { track ->
-                                        CloudTrackRow(track, onClick = onTrackPlay?.let { play -> { play(track) } })
+                                        CloudTrackRow(
+                                            track,
+                                            onClick = onTrackPlay?.let { play -> { play(track) } },
+                                            onTrackMore = { onOpenTrackActions(track) },
+                                        )
                                     }
                                 }
                             }
@@ -365,6 +619,7 @@ private fun CloudSearchScreen(
     onBack: () -> Unit,
     onOpenCollection: (CloudCollectionKind, String, String) -> Unit,
     onTrackPlay: ((CloudTrack) -> Unit)?,
+    onOpenTrackActions: (CloudTrack) -> Unit,
     bottomContentPadding: Dp,
 ) {
     var query by remember(initialQuery) { mutableStateOf(initialQuery.orEmpty()) }
@@ -448,8 +703,13 @@ private fun CloudSearchScreen(
                     } else {
                         if (results.tracks.isNotEmpty()) {
                             item { CloudSectionHeader(title = "歌曲", subtitle = "${results.tracks.size} 首") }
-                            items(results.tracks) { track ->
-                                CloudTrackRow(track, onClick = onTrackPlay?.let { play -> { play(track) } })
+                            itemsIndexed(results.tracks) { index, track ->
+                                CloudTrackRow(
+                                    track,
+                                    index = index + 1,
+                                    onClick = onTrackPlay?.let { play -> { play(track) } },
+                                    onTrackMore = { onOpenTrackActions(track) },
+                                )
                             }
                         }
                         if (results.playlists.isNotEmpty()) {
@@ -481,6 +741,7 @@ private fun CloudLoginScreen(
     fallbackProfile: CloudUserProfile?,
     onRequestLogin: () -> Unit,
     onCancelLogin: () -> Unit,
+    onWebLogin: (() -> Unit)?,
     onBack: () -> Unit,
 ) {
     DisposableEffect(Unit) {
@@ -500,11 +761,16 @@ private fun CloudLoginScreen(
                         actionLabel = "返回",
                         onAction = onBack,
                     )
-                    fallbackProfile?.let { CloudAccountRow(profile = it, onClick = {}) }
+                    fallbackProfile?.let { CloudAccountRow(profile = it) }
                 }
                 CloudLoginUiState.SignedOut -> {
                     CloudStateCard("扫码登录", "使用云音乐 App 扫描下方的二维码登录。")
                     CloudFillButton("获取登录二维码", onRequestLogin, modifier = Modifier.fillMaxWidth())
+                    if (onWebLogin != null) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            CloudTextButton("使用网页登录", onWebLogin)
+                        }
+                    }
                 }
                 CloudLoginUiState.Loading -> {
                     CloudLoadingRow("正在获取登录二维码")
@@ -564,7 +830,7 @@ private fun CloudLoginScreen(
                     }
                 }
                 is CloudLoginUiState.SignedIn -> {
-                    CloudAccountRow(profile = state.profile, onClick = {})
+                    CloudAccountRow(profile = state.profile)
                     CloudStateCard("已登录云音乐", "当前账号：${state.profile.nickname}")
                 }
                 is CloudLoginUiState.Error -> {
@@ -583,7 +849,10 @@ private fun CloudLoginScreen(
 @Composable
 private fun CloudDailyScreen(
     daily: CloudDailyRecommendation?,
+    profile: CloudUserProfile?,
+    onLogin: () -> Unit,
     onTrackPlay: ((CloudTrack) -> Unit)?,
+    onOpenTrackActions: (CloudTrack) -> Unit,
     onBack: () -> Unit,
     bottomContentPadding: Dp,
 ) {
@@ -595,7 +864,18 @@ private fun CloudDailyScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (daily == null || daily.tracks.isEmpty()) {
-                item { CloudStateCard("暂无每日推荐", "每日推荐随日期更新，稍后再来看看。") }
+                if (profile == null) {
+                    item {
+                        CloudStateCard(
+                            title = "登录后查看每日推荐",
+                            message = "每日推荐根据你的音乐口味生成，登录网易云音乐账号后即可查看。",
+                            actionLabel = "去登录",
+                            onAction = onLogin,
+                        )
+                    }
+                } else {
+                    item { CloudStateCard("暂无每日推荐", "每日推荐随日期更新，稍后再来看看。") }
+                }
             } else {
                 item {
                     Column {
@@ -612,8 +892,13 @@ private fun CloudDailyScreen(
                         }
                     }
                 }
-                items(daily.tracks) { track ->
-                    CloudTrackRow(track, onClick = onTrackPlay?.let { play -> { play(track) } })
+                itemsIndexed(daily.tracks) { index, track ->
+                    CloudTrackRow(
+                        track,
+                        index = index + 1,
+                        onClick = onTrackPlay?.let { play -> { play(track) } },
+                        onTrackMore = { onOpenTrackActions(track) },
+                    )
                 }
             }
         }
@@ -626,6 +911,7 @@ private fun CloudCollectionScreen(
     fallbackTitle: String,
     onRetry: () -> Unit,
     onTrackPlay: ((CloudTrack) -> Unit)?,
+    onOpenTrackActions: (CloudTrack) -> Unit,
     onBack: () -> Unit,
     bottomContentPadding: Dp,
 ) {
@@ -707,8 +993,13 @@ private fun CloudCollectionScreen(
                         if (detail.tracks.isEmpty()) {
                             item { CloudStateCard("暂无歌曲", "这个内容暂时没有可显示的歌曲。") }
                         } else {
-                            items(detail.tracks) { track ->
-                                CloudTrackRow(track, onClick = onTrackPlay?.let { play -> { play(track) } })
+                            itemsIndexed(detail.tracks) { index, track ->
+                                CloudTrackRow(
+                                    track,
+                                    index = index + 1,
+                                    onClick = onTrackPlay?.let { play -> { play(track) } },
+                                    onTrackMore = { onOpenTrackActions(track) },
+                                )
                             }
                         }
                     }

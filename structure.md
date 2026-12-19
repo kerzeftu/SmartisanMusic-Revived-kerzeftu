@@ -12,7 +12,7 @@
 | 路径 | 职责 |
 |---|---|
 | `app/src/main/java/com/smartisan/music/data/` | Room、DataStore、资料库、收藏、歌单、设置 |
-| `app/src/main/java/com/smartisan/music/data/netease/` | 网易云网络、认证、Cookie、模型与仓储（待恢复） |
+| `app/src/main/java/com/smartisan/music/data/netease/` | 网易云网络、认证、Cookie、XEAPI、模型、仓储与缓存 |
 | `app/src/main/java/com/smartisan/music/ui/cloud/` | 云音乐目的地、登录、推荐、搜索与详情（待恢复） |
 | `app/src/main/java/com/smartisan/music/playback/` | Media3 服务、队列、歌词解析、播放状态 |
 | `app/src/main/java/com/smartisan/music/ui/navigation/` | 目的地与可编辑导航布局 |

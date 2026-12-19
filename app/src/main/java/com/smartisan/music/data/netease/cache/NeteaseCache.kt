@@ -22,6 +22,8 @@ interface NeteaseCacheStore {
  * - `netease_api_cache_v1`: JSON payloads (album/playlist/song/search/...) with a per-entry expiry.
  * - `netease_lyrics_cache`: raw/translated/romanized lyrics keyed by song id. This is the single
  *   lyrics store (T05/UI must not create a second one).
+ * - `cacheDir/netease_artwork_cache` and `cacheDir/netease_audio_cache`: bounded disk caches
+ *   owned here and cleared by [clearAll] together with the JSON/lyrics stores.
  */
 class NeteaseCache(
     context: Context,
@@ -32,6 +34,12 @@ class NeteaseCache(
         appContext.getSharedPreferences(API_PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val lyricsPreferences =
         appContext.getSharedPreferences(LYRICS_PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    /** Remote artwork bytes; bounded at 80 MB / 30 days with LRU eviction. */
+    val artworkCache = NeteaseArtworkCache(appContext, clock = clock)
+
+    /** Audio disk cache; bounded at 256 MB / 7 days with LRU eviction. */
+    val audioCache = NeteaseAudioCache(appContext, clock = clock)
 
     override fun getJson(key: String): JSONObject? {
         val raw = apiPreferences.getString(key, null) ?: return null
@@ -95,6 +103,8 @@ class NeteaseCache(
     override fun clearAll() {
         apiPreferences.edit().clear().apply()
         lyricsPreferences.edit().clear().apply()
+        artworkCache.clear()
+        audioCache.clear()
     }
 
     private fun lyricsKey(songId: Long): String = songId.toString()

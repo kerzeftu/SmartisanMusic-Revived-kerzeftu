@@ -116,6 +116,10 @@ internal fun MorePage(
                         onArtistSeparatorsChange = onArtistSeparatorsChange,
                         onTabPinnedChange = onTabPinnedChange,
                         onThemeModeChange = onThemeModeChange,
+                        onOpenCloudMusic = {
+                            settingsVisible = false
+                            onDestinationSelected(MusicDestination.CloudMusic)
+                        },
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                 }

@@ -1,0 +1,303 @@
+{
+  "version": 2,
+  "run_id": "run-20261219-netease-complete-v1",
+  "phase": "MERGE",
+  "run_scale": "standard",
+  "brief": "brief.v1",
+  "max_parallel": 8,
+  "task_retry": 0,
+  "output_root": ".harness/runs/run-20261219-netease-complete-v1/",
+  "budget": {
+    "max_dispatches": 8,
+    "used": 7,
+    "warn_ratio": 0.8
+  },
+  "anchors": {
+    "A1": {
+      "tasks": [
+        "T01"
+      ],
+      "status": "done"
+    },
+    "A2": {
+      "tasks": [
+        "T02"
+      ],
+      "status": "done"
+    },
+    "A3": {
+      "tasks": [
+        "T03"
+      ],
+      "status": "done"
+    },
+    "A4": {
+      "tasks": [
+        "T04"
+      ],
+      "status": "done"
+    },
+    "A5": {
+      "tasks": [
+        "T05"
+      ],
+      "status": "done"
+    },
+    "A6": {
+      "tasks": [
+        "T06"
+      ],
+      "status": "done"
+    },
+    "A7": {
+      "tasks": [
+        "T07"
+      ],
+      "status": "done"
+    }
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "anchor": "A1",
+      "role": "implementer",
+      "goal": "实现 WebView 登录并接入统一会话存储",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "app/src/main/java/com/smartisan/music/data/netease/auth/"
+      ],
+      "owned_paths": [
+        "app/src/main/java/com/smartisan/music/ui/cloud/login/",
+        "app/src/main/java/com/smartisan/music/data/netease/auth/WebView*",
+        "app/src/test/java/com/smartisan/music/data/netease/auth/WebView*",
+        ".harness/runs/run-20261219-netease-complete-v1/T01/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/java/com/smartisan/music/data/netease/NeteaseHttpClient.kt",
+        "app/src/main/java/com/smartisan/music/ui/cloud/CloudMusicPage.kt"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T01/result.md"
+      ],
+      "acceptance": [
+        "Cookie 捕获/归一化/退出路径可编译",
+        "未登录和失败态不伪造成功"
+      ]
+    },
+    {
+      "id": "T02",
+      "anchor": "A2",
+      "role": "implementer",
+      "goal": "补齐 XEAPI 公钥注册、X25519/AES-GCM 和请求失败回退",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "app/src/main/java/com/smartisan/music/data/netease/NeteaseCrypto.kt",
+        "APK"
+      ],
+      "owned_paths": [
+        "app/src/main/java/com/smartisan/music/data/netease/crypto/",
+        "app/src/main/java/com/smartisan/music/data/netease/NeteaseCrypto.kt",
+        "app/src/main/java/com/smartisan/music/data/netease/NeteaseHttpClient.kt",
+        "app/src/test/java/com/smartisan/music/data/netease/crypto/",
+        ".harness/runs/run-20261219-netease-complete-v1/T02/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/java/com/smartisan/music/ui/"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T02/result.md"
+      ],
+      "acceptance": [
+        "密钥注册/刷新状态持久化且失败可观测",
+        "加密单测通过"
+      ]
+    },
+    {
+      "id": "T03",
+      "anchor": "A3",
+      "role": "implementer",
+      "goal": "补齐云数据模型、Repository 操作、评论/FM/电台/云盘及缓存",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "app/src/main/java/com/smartisan/music/data/netease/"
+      ],
+      "owned_paths": [
+        "app/src/main/java/com/smartisan/music/data/netease/model/",
+        "app/src/main/java/com/smartisan/music/data/netease/cache/",
+        "app/src/main/java/com/smartisan/music/data/netease/NeteaseRepository.kt",
+        "app/src/test/java/com/smartisan/music/data/netease/",
+        ".harness/runs/run-20261219-netease-complete-v1/T03/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/java/com/smartisan/music/ui/"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T03/result.md"
+      ],
+      "acceptance": [
+        "歌单/喜欢/评论/FM/电台/云盘/排行/百科方法有真实结果或明确错误",
+        "封面/音频缓存有容量或清理策略"
+      ]
+    },
+    {
+      "id": "T04",
+      "anchor": "A4",
+      "role": "implementer",
+      "goal": "补齐在线音质、IP 伪装和缓存设置并接入播放策略",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "app/src/main/java/com/smartisan/music/data/settings/",
+        "app/src/main/java/com/smartisan/music/playback/"
+      ],
+      "owned_paths": [
+        "app/src/main/java/com/smartisan/music/data/settings/Netease*",
+        "app/src/main/java/com/smartisan/music/ui/settings/cloud/",
+        "app/src/main/java/com/smartisan/music/playback/cloud/",
+        "app/src/test/java/com/smartisan/music/data/settings/",
+        ".harness/runs/run-20261219-netease-complete-v1/T04/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/java/com/smartisan/music/ui/cloud/"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T04/result.md"
+      ],
+      "acceptance": [
+        "设置持久化且播放 URL 读取音质/IP 快照",
+        "缓存清理入口可用并有测试"
+      ]
+    },
+    {
+      "id": "T05",
+      "anchor": "A5",
+      "role": "implementer",
+      "goal": "扩展完整 CloudSubpage 页面栈和榜单/歌手/模式入口",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "app/src/main/java/com/smartisan/music/ui/cloud/"
+      ],
+      "owned_paths": [
+        "app/src/main/java/com/smartisan/music/ui/cloud/",
+        "app/src/main/res/drawable/",
+        "app/src/main/res/values/strings.xml",
+        "app/src/test/java/com/smartisan/music/ui/cloud/",
+        ".harness/runs/run-20261219-netease-complete-v1/T05/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/java/com/smartisan/music/data/netease/"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T05/result.md"
+      ],
+      "acceptance": [
+        "所有列出的云页面有可进入/返回的状态栈",
+        "榜单/歌手/FM/漫游/电台/云盘等无空壳按钮"
+      ]
+    },
+    {
+      "id": "T06",
+      "anchor": "A6",
+      "role": "implementer",
+      "goal": "集成云播放、歌词、分享、云封面和评论交互到现有播放链路",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "app/src/main/java/com/smartisan/music/ui/playback/",
+        "app/src/main/java/com/smartisan/music/ui/cloud/"
+      ],
+      "owned_paths": [
+        "app/src/main/java/com/smartisan/music/ui/playback/",
+        "app/src/main/java/com/smartisan/music/ui/components/cloud/",
+        "app/src/test/java/com/smartisan/music/ui/playback/",
+        ".harness/runs/run-20261219-netease-complete-v1/T06/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/java/com/smartisan/music/data/netease/"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T06/result.md"
+      ],
+      "acceptance": [
+        "云曲可播放/显示歌词/分享/封面",
+        "本地播放测试不回退"
+      ]
+    },
+    {
+      "id": "T07",
+      "anchor": "A7",
+      "role": "researcher",
+      "goal": "只读审计作者 APK 证据并输出逐项验收与缺口清单",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": [
+        "brief.v1",
+        "structure.md",
+        "APK",
+        "app/src/main/"
+      ],
+      "owned_paths": [
+        ".harness/runs/run-20261219-netease-complete-v1/T07/"
+      ],
+      "forbidden_paths": [
+        "structure.md",
+        "subagent.md",
+        ".harness/runs/run-20261219-netease-complete-v1/state.json",
+        "app/src/main/"
+      ],
+      "depends_on": [],
+      "deliverables": [
+        ".harness/runs/run-20261219-netease-complete-v1/T07/findings.md",
+        ".harness/runs/run-20261219-netease-complete-v1/T07/result.md"
+      ],
+      "acceptance": [
+        "列出端点/页面/权限/设置证据及不可验证项",
+        "只读不改源码"
+      ]
+    }
+  ],
+  "notes": [
+    "PRD netease-complete-parity-v1 已确认；go 作为 prd_only 执行确认。所有任务同批并行，主代理负责 MERGE。",
+    "MERGE 完成：主代理补齐 WebView 登录/在线设置/播放策略接线，修复重复资源与 CloudSubpageController 编译错误；compileDebugKotlin、testDebugUnitTest（342 tests）、assembleRelease 通过；versionName 0.4.0，APK sha256 f71f6586c44f859712d9fde24f2c0ed8831b5fe89f7d97c2542f0447979e4e1f。"
+  ]
+}

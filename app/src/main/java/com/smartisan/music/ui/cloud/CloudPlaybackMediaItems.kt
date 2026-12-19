@@ -6,17 +6,19 @@ import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.smartisan.music.data.netease.NeteaseMediaMapper
-import com.smartisan.music.data.netease.NeteaseRepositoryProvider
+import com.smartisan.music.playback.cloud.NeteaseCloudPlaybackPolicyProvider
 
 /**
  * Resolves a cloud track into a playable [MediaItem] through the recovered playback URL API.
  *
  * The media id and extras keep the NetEase song id so the existing playback screen can load
- * cloud lyrics, artwork and share links for the item.
+ * cloud lyrics, artwork and share links for the item. The URL resolution goes through the
+ * online playback policy so the user's audio-quality and real-IP settings apply.
  */
 internal suspend fun resolveCloudPlaybackMediaItem(context: Context, track: CloudTrack): MediaItem {
     val songId = track.id.toLongOrNull()?.takeIf { it > 0L } ?: error("无效的云音乐歌曲 ID")
-    val playback = NeteaseRepositoryProvider.get(context.applicationContext).playbackUrl(songId)
+    val playback =
+        NeteaseCloudPlaybackPolicyProvider.get(context.applicationContext).resolve(songId)
     return buildCloudPlaybackMediaItem(track, songId, playback.url)
 }
 

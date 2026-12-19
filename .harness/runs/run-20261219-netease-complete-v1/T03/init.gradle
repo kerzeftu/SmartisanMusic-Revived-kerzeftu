@@ -1,0 +1,3 @@
+allprojects {
+    buildDir = new File(rootProject.projectDir, ".harness/runs/run-20261219-netease-complete-v1/T03/build/" + project.name)
+}

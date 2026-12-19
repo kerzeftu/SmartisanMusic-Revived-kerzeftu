@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -67,12 +69,17 @@ import com.smartisan.music.playback.setScratchSeekModeEnabled
 import com.smartisan.music.playback.startSleepTimer
 import com.smartisan.music.ui.components.MediaStoreDeleteItem
 import com.smartisan.music.ui.components.SmartisanTouchShield
+import com.smartisan.music.ui.components.cloud.CloudCommentMessages
+import com.smartisan.music.ui.components.cloud.CloudCommentsPanel
+import com.smartisan.music.ui.components.cloud.NeteasePlaybackCloudGateway
+import com.smartisan.music.ui.components.cloud.PlaybackCloudCommentController
 import com.smartisan.music.ui.components.loadEmbeddedArtwork
 import com.smartisan.music.ui.components.peekArtworkThumbnail
 import com.smartisan.music.ui.components.rememberMediaStoreDeleteCoordinator
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -141,6 +148,56 @@ fun PlaybackScreen(
         }
     var showMorePanel by rememberSaveable { mutableStateOf(false) }
     var showSleepTimerDialog by rememberSaveable { mutableStateOf(false) }
+    var showComments by rememberSaveable { mutableStateOf(false) }
+    val currentCloudSongId = state.mediaItem?.playbackNeteaseSongId()
+    // Only touch the NetEase repository when a cloud track is actually loaded; local playback
+    // never constructs its caches on the UI thread.
+    val cloudGateway =
+        remember(currentCloudSongId) {
+            currentCloudSongId?.let { NeteasePlaybackCloudGateway(context.applicationContext) }
+        }
+    val commentMessages =
+        CloudCommentMessages(
+            loadFailed = stringResource(R.string.comment_load_failed),
+            likeFailed = stringResource(R.string.comment_like_failed),
+            sendFailed = stringResource(R.string.comment_send_failed),
+            sent = stringResource(R.string.comment_sent),
+        )
+    val commentController =
+        remember(currentCloudSongId, cloudGateway, commentMessages) {
+            if (currentCloudSongId != null && cloudGateway != null) {
+                PlaybackCloudCommentController(
+                    songId = currentCloudSongId,
+                    gateway = cloudGateway,
+                    scope = scope,
+                    messages = commentMessages,
+                )
+            } else {
+                null
+            }
+        }
+    var cloudSongLiked by remember(currentCloudSongId) { mutableStateOf(false) }
+    var cloudSongLikePending by remember(currentCloudSongId) { mutableStateOf(false) }
+    DisposableEffect(commentController) {
+        onDispose { commentController?.dispose() }
+    }
+    LaunchedEffect(currentCloudSongId, cloudGateway) {
+        cloudSongLiked = false
+        val songId = currentCloudSongId ?: return@LaunchedEffect
+        val gateway = cloudGateway ?: return@LaunchedEffect
+        cloudSongLiked =
+            try {
+                gateway.isSongLiked(songId)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Throwable) {
+                false
+            }
+    }
+    LaunchedEffect(currentCloudSongId) {
+        // Switching tracks closes a comment sheet opened for the previous cloud song.
+        showComments = false
+    }
     var currentVisualPage by rememberSaveable { mutableStateOf(PlaybackVisualPage.Cover) }
     var keepLyricsScreenAwake by rememberSaveable { mutableStateOf(false) }
     var sleepTimerWasActive by remember { mutableStateOf(false) }
@@ -188,7 +245,9 @@ fun PlaybackScreen(
         )
 
     BackHandler {
-        if (showSleepTimerDialog) {
+        if (showComments) {
+            showComments = false
+        } else if (showSleepTimerDialog) {
             showSleepTimerDialog = false
         } else if (showMorePanel) {
             showMorePanel = false
@@ -479,7 +538,11 @@ fun PlaybackScreen(
     val currentMediaId = currentMediaItem?.mediaId
     val currentIsExternalAudio = currentMediaItem?.isExternalAudioLaunchItem() == true
     val favoriteEnabled =
-        !currentIsExternalAudio && !currentMediaId.isNullOrBlank() && currentMediaId in favoriteIds
+        if (currentCloudSongId != null) {
+            cloudSongLiked
+        } else {
+            !currentIsExternalAudio && !currentMediaId.isNullOrBlank() && currentMediaId in favoriteIds
+        }
     val coverPreviewPositionMs = coverPageState.previewPositionMs
     val boundedLivePositionMs = livePositionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
     val displayPositionMs =
@@ -519,18 +582,29 @@ fun PlaybackScreen(
             }
         }
     val artworkRequestKey = state.mediaItem?.artworkRequestKey()
+    val cloudArtworkUrl = state.mediaItem?.playbackCloudArtworkUrl()
     val albumArtwork by
         produceState<ImageBitmap?>(
             initialValue = state.mediaItem?.let(::peekArtworkThumbnail),
             artworkRequestKey,
+            cloudArtworkUrl,
         ) {
             val mediaItem = state.mediaItem
             if (mediaItem == null) {
                 value = null
                 return@produceState
             }
-            value = peekArtworkThumbnail(mediaItem) ?: value
-            value = loadEmbeddedArtwork(context, mediaItem)
+            val cachedThumbnail = peekArtworkThumbnail(mediaItem)
+            val isCloudItem = mediaItem.playbackNeteaseSongId() != null
+            // Cloud tracks have no local thumbnail; clear the previous song's artwork instead of
+            // leaving it on screen while the cover loads (or when the cover is unavailable).
+            value = cachedThumbnail ?: if (isCloudItem) null else value
+            value =
+                if (isCloudItem) {
+                    loadPlaybackCloudArtwork(context, mediaItem) ?: cachedThumbnail
+                } else {
+                    loadEmbeddedArtwork(context, mediaItem)
+                }
         }
 
     LaunchedEffect(
@@ -926,6 +1000,14 @@ fun PlaybackScreen(
             sleepTimerActive = sleepTimerState.isActive,
             addToPlaylistEnabled = !currentIsExternalAudio,
             shareEnabled = currentMediaItem != null,
+            commentsEnabled = currentCloudSongId != null,
+            onCommentsClick = {
+                showMorePanel = false
+                if (commentController != null) {
+                    showComments = true
+                    commentController.loadFirstPage()
+                }
+            },
             showSleepTimerDialog = showSleepTimerDialog,
             sleepTimerState = sleepTimerState,
             bottomInsetPx = (bottomInset.value * density.density).roundToInt(),
@@ -940,7 +1022,27 @@ fun PlaybackScreen(
             onFavoriteToggle = {
                 val currentItem = state.mediaItem
                 val mediaId = currentMediaId
-                if (currentItem != null && !mediaId.isNullOrBlank() && !currentIsExternalAudio) {
+                val cloudSongId = currentCloudSongId
+                val gateway = cloudGateway
+                if (currentItem != null && cloudSongId != null) {
+                    if (gateway != null && !cloudSongLikePending) {
+                        val targetLiked = !cloudSongLiked
+                        cloudSongLikePending = true
+                        val fallbackMessage = context.getString(R.string.comment_like_failed)
+                        scope.launch {
+                            try {
+                                val applied = gateway.setSongLiked(cloudSongId, targetLiked)
+                                cloudSongLiked = applied
+                            } catch (cancellation: CancellationException) {
+                                throw cancellation
+                            } catch (error: Throwable) {
+                                context.toastMessage(error.message ?: fallbackMessage)
+                            } finally {
+                                cloudSongLikePending = false
+                            }
+                        }
+                    }
+                } else if (currentItem != null && !mediaId.isNullOrBlank() && !currentIsExternalAudio) {
                     if (onFavoriteToggle != null) {
                         onFavoriteToggle(currentItem)
                     } else {
@@ -1013,7 +1115,33 @@ fun PlaybackScreen(
                 }
             },
         )
+
+        if (showComments) {
+            val activeCommentController = commentController
+            if (activeCommentController != null) {
+                CloudCommentsPanel(
+                    state = activeCommentController.state,
+                    onBack = { showComments = false },
+                    onSortSelected = activeCommentController::selectSort,
+                    onRetry = activeCommentController::loadFirstPage,
+                    onLoadMore = activeCommentController::loadMore,
+                    onLikeClick = activeCommentController::likeComment,
+                    onReplyClick = activeCommentController::replyTo,
+                    onDraftChange = activeCommentController::updateDraft,
+                    onCancelReply = activeCommentController::cancelReply,
+                    onSendClick = activeCommentController::sendComment,
+                    onDismissNotice = activeCommentController::dismissNotice,
+                    modifier = Modifier.fillMaxSize().zIndex(10f),
+                )
+            }
+        }
     }
+}
+
+/** Shows a user-readable failure message for cloud actions that have no dedicated string slot. */
+private fun Context.toastMessage(message: String) {
+    val resolved = message.trim().ifEmpty { getString(R.string.comment_like_failed) }
+    Toast.makeText(this, resolved, Toast.LENGTH_SHORT).show()
 }
 
 private tailrec fun Context.findActivity(): Activity? {

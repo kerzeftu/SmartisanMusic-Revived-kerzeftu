@@ -1,5 +1,8 @@
 package com.smartisan.music.data.netease
 
+import com.smartisan.music.data.netease.crypto.XeapiCrypto
+import com.smartisan.music.data.netease.crypto.XeapiEncryptedRequest
+import com.smartisan.music.data.netease.crypto.XeapiKeyState
 import org.json.JSONObject
 import java.math.BigInteger
 import java.security.MessageDigest
@@ -140,6 +143,19 @@ object NeteaseCrypto {
 
     fun xeapiEncrypt(jsonBody: String): String {
         return aesEcbUpperHex(jsonBody, XEAPI_KEY)
+    }
+
+    /**
+     * XEAPI v2 request encryption: `B` (body, XOR + fixed key),
+     * `S` (X25519 + HKDF + AES-GCM envelope) and `R` (key version).
+     * See `XeapiCrypto` for the recovered `p000.yb3` / `p000.xz5` algorithm.
+     */
+    fun xeapiEncrypt(
+        jsonBody: String,
+        key: XeapiKeyState,
+        random: SecureRandom = SecureRandom(),
+    ): XeapiEncryptedRequest {
+        return XeapiCrypto.encrypt(jsonBody, key, random)
     }
 
     private fun parseObjectOrEmpty(jsonBody: String): JSONObject {

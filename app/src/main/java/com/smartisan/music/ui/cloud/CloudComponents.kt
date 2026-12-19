@@ -231,7 +231,13 @@ internal fun cloudCollectionSubtitle(collection: CloudCollection): String {
 }
 
 @Composable
-internal fun CloudTrackRow(track: CloudTrack, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+internal fun CloudTrackRow(
+    track: CloudTrack,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    onTrackMore: (() -> Unit)? = null,
+    index: Int? = null,
+) {
     val clickModifier = if (onClick != null) Modifier.cloudClickable(onClick = onClick) else Modifier
     Row(
         modifier =
@@ -243,6 +249,13 @@ internal fun CloudTrackRow(track: CloudTrack, modifier: Modifier = Modifier, onC
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (index != null) {
+            BasicText(
+                text = index.toString(),
+                modifier = Modifier.width(24.dp),
+                style = TextStyle(color = colorResource(R.color.text_tertiary), fontSize = 13.sp, fontWeight = FontWeight.Medium),
+            )
+        }
         CloudArtworkPlaceholder(size = 40.dp)
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
@@ -259,6 +272,9 @@ internal fun CloudTrackRow(track: CloudTrack, modifier: Modifier = Modifier, onC
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (onTrackMore != null) {
+            CloudTextButton(label = "更多", onClick = onTrackMore)
         }
     }
 }
@@ -415,15 +431,82 @@ internal fun CloudAccountAvatar(initial: String, modifier: Modifier = Modifier, 
     }
 }
 
+internal data class CloudEntryItem(
+    val label: String,
+    val subtitle: String,
+    val onClick: () -> Unit,
+)
+
 @Composable
-internal fun CloudAccountRow(profile: CloudUserProfile?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CloudEntryTile(
+    label: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier =
+            modifier
+                .heightIn(min = 62.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(colorResource(R.color.surface_raised))
+                .cloudClickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BasicText(
+            text = label,
+            style = TextStyle(color = colorResource(R.color.text_primary), fontSize = 14.sp, fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(3.dp))
+        BasicText(
+            text = subtitle,
+            style = TextStyle(color = colorResource(R.color.text_tertiary), fontSize = 11.sp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
+ * Entry grid of the cloud home. [entries] keeps the APK entry order; incomplete rows keep equal tile
+ * widths so the layout stays aligned.
+ */
+@Composable
+internal fun CloudEntryGrid(
+    entries: List<CloudEntryItem>,
+    modifier: Modifier = Modifier,
+    columns: Int = 3,
+) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        entries.chunked(columns).forEach { rowEntries ->
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowEntries.forEach { entry ->
+                    CloudEntryTile(
+                        label = entry.label,
+                        subtitle = entry.subtitle,
+                        onClick = entry.onClick,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(columns - rowEntries.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CloudAccountRow(profile: CloudUserProfile?, onClick: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+    val clickModifier = if (onClick != null) Modifier.cloudClickable(onClick = onClick) else Modifier
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(colorResource(R.color.surface_raised))
-                .cloudClickable(onClick = onClick)
+                .then(clickModifier)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -434,7 +517,9 @@ internal fun CloudAccountRow(profile: CloudUserProfile?, onClick: () -> Unit, mo
                 BasicText(text = profile.nickname, style = TextStyle(color = colorResource(R.color.text_primary), fontSize = 14.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 BasicText(text = "已登录云音乐", style = TextStyle(color = colorResource(R.color.text_tertiary), fontSize = 12.sp), maxLines = 1)
             }
-            BasicText(text = "账号", style = TextStyle(color = colorResource(R.color.playing_red), fontSize = 13.sp))
+            if (onClick != null) {
+                BasicText(text = "账号", style = TextStyle(color = colorResource(R.color.playing_red), fontSize = 13.sp))
+            }
         } else {
             CloudAccountAvatar("云")
             Spacer(Modifier.width(10.dp))

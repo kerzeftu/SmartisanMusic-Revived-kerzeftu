@@ -223,7 +223,7 @@ sealed interface CloudLoginUiState {
  * - [requestLogin]/[cancelLogin] drive the QR login controller; [loginState] is pushed by its StateFlow.
  * - Implementations must not call Android UI APIs from suspending functions; they should switch to IO as needed.
  */
-interface CloudMusicUiSource {
+interface CloudMusicUiSource : CloudSubpageUiSource {
     val loginState: kotlinx.coroutines.flow.StateFlow<CloudLoginUiState>
 
     suspend fun loadHome(): CloudLoadResult<CloudHomeSnapshot>

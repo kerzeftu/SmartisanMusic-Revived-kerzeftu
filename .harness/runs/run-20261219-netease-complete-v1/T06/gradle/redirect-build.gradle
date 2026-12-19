@@ -1,0 +1,3 @@
+allprojects {
+    layout.buildDirectory.set(file("/home/kerze/SmartisanMusic/.harness/runs/run-20261219-netease-complete-v1/T06/build/${project.path.replace(':', '_')}"))
+}

@@ -47,6 +47,8 @@ internal fun SettingsTitleStack(
                             SettingsSecondaryPage.Navigation -> R.string.bottom_tab_visibility
                             SettingsSecondaryPage.Theme -> R.string.theme_settings
                             SettingsSecondaryPage.AppIcon -> R.string.app_icon
+                            SettingsSecondaryPage.OnlineAudioQuality ->
+                                R.string.online_audio_quality
                         }
                     ),
                     navigationIcon =

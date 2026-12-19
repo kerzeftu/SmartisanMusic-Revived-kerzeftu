@@ -12,6 +12,8 @@ import androidx.compose.ui.res.colorResource
 import com.smartisan.music.R
 import com.smartisan.music.data.settings.*
 import com.smartisan.music.launcher.AppIconManager
+import com.smartisan.music.ui.settings.cloud.NeteaseAudioQualityPage
+import com.smartisan.music.ui.settings.cloud.rememberNeteaseOnlineSettingsController
 import com.smartisan.music.ui.shell.PageStackTransition
 
 @Composable
@@ -33,10 +35,12 @@ internal fun SettingsPage(
     onArtistSeparatorsChange: (Set<String>) -> Unit,
     onTabPinnedChange: (String, Boolean) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onOpenCloudMusic: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val appIconManager = remember(context) { AppIconManager(context) }
+    val onlineSettingsController = rememberNeteaseOnlineSettingsController()
     var appIcon by remember(appIconManager) { mutableStateOf(appIconManager.currentIcon()) }
     var editingArtistSeparators by remember { mutableStateOf(false) }
     var artistSeparatorsInitialValues by remember { mutableStateOf(emptySet<String>()) }
@@ -61,6 +65,11 @@ internal fun SettingsPage(
                 navigationSettings = navigationSettings,
                 themeMode = themeMode,
                 appIcon = appIcon,
+                onlineSettingsController = onlineSettingsController,
+                onOnlineAccountClick = onOpenCloudMusic,
+                onOnlineAudioQualityClick = {
+                    onSecondaryPageChange(SettingsSecondaryPage.OnlineAudioQuality)
+                },
                 onClose = onClose,
                 onScratchEnabledChange = onScratchEnabledChange,
                 onHidePlayerAxisEnabledChange = onHidePlayerAxisEnabledChange,
@@ -118,6 +127,15 @@ internal fun SettingsPage(
                         onThemeModeChange = onThemeModeChange,
                         modifier = Modifier.fillMaxSize(),
                     )
+                SettingsSecondaryPage.OnlineAudioQuality ->
+                    NeteaseAudioQualityPage(
+                        active = active,
+                        controller = onlineSettingsController,
+                        onClose = {
+                            onSecondaryPageChange(null)
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
                 SettingsSecondaryPage.AppIcon ->
                     AppIconSettingsPage(
                         active = active,
@@ -168,4 +186,5 @@ internal enum class SettingsSecondaryPage {
     Navigation,
     Theme,
     AppIcon,
+    OnlineAudioQuality,
 }

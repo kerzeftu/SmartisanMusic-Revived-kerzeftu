@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +14,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +49,7 @@ internal data class PlaybackMoreActionCallbacks(
     val onScratchToggle: () -> Unit,
     val onDeleteClick: () -> Unit,
     val onDismissRequest: () -> Unit,
+    val onCommentsClick: () -> Unit = {},
 )
 
 @Composable
@@ -54,6 +61,7 @@ internal fun PlaybackMoreActionsOverlay(
     sleepTimerActive: Boolean,
     addToPlaylistEnabled: Boolean,
     shareEnabled: Boolean,
+    commentsEnabled: Boolean = false,
     callbacks: PlaybackMoreActionCallbacks,
     modifier: Modifier = Modifier,
 ) {
@@ -61,17 +69,21 @@ internal fun PlaybackMoreActionsOverlay(
         SmartisanMenuTitleBar(stringResource(R.string.select_action), callbacks.onDismissRequest)
         val items =
             buildMoreActions(
-                favoriteEnabled,
-                visualPage,
-                scratchEnabled,
-                sleepTimerActive,
-                addToPlaylistEnabled,
-                shareEnabled,
-                callbacks,
+                favoriteEnabled = favoriteEnabled,
+                visualPage = visualPage,
+                scratchEnabled = scratchEnabled,
+                sleepTimerActive = sleepTimerActive,
+                addToPlaylistEnabled = addToPlaylistEnabled,
+                shareEnabled = shareEnabled,
+                commentsEnabled = commentsEnabled,
+                callbacks = callbacks,
             )
         items.chunked(MoreActionColumnCount).forEach { row ->
             Row(Modifier.fillMaxWidth().height(74.dp)) {
                 row.forEach { item -> MoreActionCell(item, Modifier.weight(1f).fillMaxHeight()) }
+                repeat(MoreActionColumnCount - row.size) {
+                    Spacer(Modifier.weight(1f).fillMaxHeight())
+                }
             }
         }
         Spacer(
@@ -201,14 +213,19 @@ private fun MoreActionCell(item: MoreActionItem, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                rememberSmartisanDrawablePainter(
-                    if (pressed) item.pressedIconRes else item.iconRes,
-                    enabled = item.enabled,
-                    pressed = pressed,
-                ),
-                null,
-            )
+            val customIcon = item.customIcon
+            if (customIcon != null) {
+                customIcon(pressed, item.enabled)
+            } else {
+                Image(
+                    rememberSmartisanDrawablePainter(
+                        if (pressed) item.pressedIconRes else item.iconRes,
+                        enabled = item.enabled,
+                        pressed = pressed,
+                    ),
+                    null,
+                )
+            }
             BasicText(
                 stringResource(item.labelRes),
                 Modifier.padding(top = 1.dp, start = 7.dp, end = 7.dp),
@@ -232,11 +249,12 @@ private fun MoreActionCell(item: MoreActionItem, modifier: Modifier) {
 
 private data class MoreActionItem(
     @param:StringRes val labelRes: Int,
-    @param:DrawableRes val iconRes: Int,
+    @param:DrawableRes val iconRes: Int = 0,
     @param:DrawableRes val pressedIconRes: Int = iconRes,
     val enabled: Boolean = true,
     val selected: Boolean = false,
     val onClick: () -> Unit,
+    val customIcon: (@Composable (pressed: Boolean, enabled: Boolean) -> Unit)? = null,
 )
 
 private fun buildMoreActions(
@@ -246,9 +264,10 @@ private fun buildMoreActions(
     sleepTimerActive: Boolean,
     addToPlaylistEnabled: Boolean,
     shareEnabled: Boolean,
+    commentsEnabled: Boolean,
     callbacks: PlaybackMoreActionCallbacks,
 ): List<MoreActionItem> {
-    return listOf(
+    val actions = mutableListOf(
         MoreActionItem(
             labelRes = R.string.add_to_playlist,
             iconRes = R.drawable.more_select_icon_addlist,
@@ -315,6 +334,58 @@ private fun buildMoreActions(
             onClick = callbacks.onShareClick,
         ),
     )
+    if (commentsEnabled) {
+        actions +=
+            MoreActionItem(
+                labelRes = R.string.playback_comments_title,
+                onClick = callbacks.onCommentsClick,
+                customIcon = { pressed, enabled -> CommentActionIcon(pressed = pressed, enabled = enabled) },
+            )
+    }
+    return actions
+}
+
+/** Cloud comment entry icon: speech bubble with three dots, matching the 24dp action grid. */
+@Composable
+private fun CommentActionIcon(
+    pressed: Boolean,
+    enabled: Boolean,
+) {
+    val baseColor =
+        colorResource(
+            if (pressed) R.color.btn_text_color_blue else R.color.add_nav_text_color
+        )
+    val color = if (enabled) baseColor else baseColor.copy(alpha = DisabledAlpha)
+    Canvas(Modifier.size(24.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val left = 3.dp.toPx()
+        val top = 4.dp.toPx()
+        val width = 18.dp.toPx()
+        val height = 12.dp.toPx()
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(left, top),
+            size = Size(width, height),
+            cornerRadius = CornerRadius(4.dp.toPx()),
+            style = Stroke(stroke),
+        )
+        val tail =
+            Path().apply {
+                moveTo(8.dp.toPx(), top + height)
+                lineTo(8.dp.toPx(), 20.dp.toPx())
+                lineTo(12.dp.toPx(), top + height)
+            }
+        drawPath(tail, color = color, style = Stroke(stroke))
+        val dotRadius = 1.25.dp.toPx()
+        val dotY = top + height / 2f
+        listOf(9.dp, 12.dp, 15.dp).forEach { dotX ->
+            drawCircle(
+                color = color,
+                radius = dotRadius,
+                center = Offset(dotX.toPx(), dotY),
+            )
+        }
+    }
 }
 
 internal fun mapSleepTimerDuration(

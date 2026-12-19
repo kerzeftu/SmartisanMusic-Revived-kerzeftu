@@ -2,6 +2,8 @@ package com.smartisan.music.data.netease.model
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 /**
@@ -350,6 +352,247 @@ object NeteaseJsonParser {
         )
     }
 
+    /**
+     * APK `Lx9.k(JSONObject)`: one comment object. The APK reads `commentId` first and treats
+     * non-positive ids as invalid, then flattens the first `beReplied` entry and falls back to
+     * `showFloorComment.replyCount` when the top-level `replyCount` is absent/zero.
+     */
+    fun parseComment(json: JSONObject?): NeteaseComment? {
+        val obj = json ?: return null
+        val commentId = obj.optLong("commentId", 0L)
+        if (commentId <= 0L) return null
+        val user = obj.optJSONObject("user")
+        val nickname = firstNonBlank(user?.optString("nickname").orEmpty(), DEFAULT_NICKNAME)
+        val timeMs = obj.optLong("time", 0L)
+        val rawTimeStr = obj.optString("timeStr", "")
+        val timeStr = if (rawTimeStr.isNotBlank()) rawTimeStr else if (timeMs > 0L) formatDate(timeMs) else ""
+        val replied = obj.optJSONArray("beReplied")?.optJSONObject(0)
+        val replyCount = obj.optInt("replyCount", 0).takeIf { it > 0 }
+            ?: obj.optJSONObject("showFloorComment")?.optInt("replyCount", 0)
+            ?: 0
+        return NeteaseComment(
+            commentId = commentId,
+            userId = user?.optLong("userId", 0L) ?: 0L,
+            nickname = nickname,
+            avatarUrl = user?.optString("avatarUrl", "").orEmpty(),
+            content = obj.optString("content", ""),
+            timeMs = timeMs,
+            timeStr = timeStr,
+            likedCount = obj.optInt("likedCount", 0),
+            liked = obj.optBoolean("liked", false),
+            replyCount = replyCount,
+            parentCommentId = obj.optLong("parentCommentId", 0L),
+            beRepliedNickname = replied?.optJSONObject("user")?.optString("nickname", "").orEmpty(),
+            beRepliedContent = replied?.optString("content", "").orEmpty(),
+        )
+    }
+
+    /** APK `Lx9.l(JSONArray)`: maps every valid comment object, dropping null entries. */
+    fun parseComments(array: JSONArray?): List<NeteaseComment> {
+        if (array == null) return emptyList()
+        val result = ArrayList<NeteaseComment>(array.length())
+        for (i in 0 until array.length()) {
+            parseComment(array.optJSONObject(i))?.let(result::add)
+        }
+        return result
+    }
+
+    /** APK `Lx9.h(JSONArray)`: list of `uiElement.mainTitle.title` strings. */
+    fun parseResourceTitles(array: JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        val result = ArrayList<String>(array.length())
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val title = item.optJSONObject("uiElement")
+                ?.optJSONObject("mainTitle")
+                ?.optString("title", "")
+                .orEmpty()
+            if (title.isNotBlank()) result += title
+        }
+        return result
+    }
+
+    /**
+     * Comment page assembled from `/weapi/v2/resource/comments` (`Lee3`) plus the optional
+     * page-1 `/eapi/v1/resource/comments/{threadId}` (`Lde3`) response, mirroring `Lsf3.l`.
+     */
+    fun parseCommentPage(root: JSONObject, eapiRoot: JSONObject? = null): NeteaseCommentPage {
+        val data = root.optJSONObject("data")
+        val comments = parseComments(data?.optJSONArray("comments") ?: eapiRoot?.optJSONArray("comments"))
+        val hotComments = parseComments(eapiRoot?.optJSONArray("hotComments")).take(10)
+        val total = data?.optInt("totalCount", 0)?.takeIf { it > 0 }
+            ?: eapiRoot?.optInt("total", 0)?.takeIf { it > 0 }
+            ?: comments.size
+        val hasMore = if (data != null && data.has("hasMore")) {
+            data.optBoolean("hasMore", false)
+        } else {
+            eapiRoot?.optBoolean("more", false) ?: false
+        }
+        val cursor = data?.optString("cursor", "").orEmpty().ifBlank { "0" }
+        return NeteaseCommentPage(
+            totalCount = total,
+            hotComments = hotComments,
+            comments = comments,
+            hasMore = hasMore,
+            cursor = cursor,
+        )
+    }
+
+    /** APK `Lsf3.n`: `/weapi/resource/comment/floor/get` payload. */
+    fun parseFloorCommentPage(root: JSONObject): NeteaseFloorCommentPage {
+        val data = root.optJSONObject("data") ?: root
+        val owner = parseComment(data.optJSONObject("ownerComment")) ?: NeteaseComment()
+        val comments = parseComments(data.optJSONArray("comments"))
+        val total = data.optInt("totalCount", 0).takeIf { it > 0 } ?: comments.size
+        val hasMore = if (data.has("hasMore")) {
+            data.optBoolean("hasMore", false)
+        } else {
+            data.optBoolean("more", false)
+        }
+        return NeteaseFloorCommentPage(
+            parentComment = owner,
+            comments = comments,
+            totalCount = total,
+            hasMore = hasMore,
+        )
+    }
+
+    /**
+     * APK `Lwe3` (song wiki): merges `/eapi/v3/song/detail` (album + publish date),
+     * `/weapi/song/play/about/block/page` (style/language/bpm/entertainment/awards/memory)
+     * and `/weapi/song/creators` (creator roles).
+     */
+    fun parseSongWiki(
+        songId: Long,
+        detailRoot: JSONObject,
+        blockRoot: JSONObject,
+        creatorsRoot: JSONObject,
+    ): NeteaseSongWiki {
+        val song = detailRoot.optJSONArray("songs")?.optJSONObject(0)
+        val albumName = song?.optJSONObject("al")?.optString("name", "").orEmpty()
+        val publishTime = song?.optLong("publishTime", 0L) ?: 0L
+        val publishDate = if (publishTime > 0L) formatDate(publishTime) else ""
+
+        var style = ""
+        var language = ""
+        var bpm = ""
+        var entertainment = ""
+        val awards = ArrayList<String>()
+        var awardTotal = 0
+        var memory: NeteaseMusicMemory? = null
+
+        val blocks = (blockRoot.optJSONObject("data") ?: blockRoot).optJSONArray("blocks")
+        if (blocks != null) {
+            for (i in 0 until blocks.length()) {
+                val block = blocks.optJSONObject(i) ?: continue
+                when (block.optString("code", "")) {
+                    BLOCK_SONG_BASIC -> {
+                        val creatives = block.optJSONArray("creatives") ?: continue
+                        for (c in 0 until creatives.length()) {
+                            val creative = creatives.optJSONObject(c) ?: continue
+                            val type = creative.optString("creativeType", "")
+                            when (type) {
+                                "entertainment" -> entertainment =
+                                    parseResourceTitles(creative.optJSONArray("resources")).joinToString(" / ")
+                                "songAward" -> {
+                                    parseResourceTitles(creative.optJSONArray("resources")).forEach {
+                                        if (it.isNotBlank()) awards += it
+                                    }
+                                    awardTotal = creativeButtonText(creative).filter { it.isDigit() }
+                                        .toIntOrNull() ?: 0
+                                }
+                                "bpm" -> bpm = creativeButtonText(creative)
+                                "language" -> language = creativeButtonText(creative)
+                                "songTag" -> style =
+                                    parseResourceTitles(creative.optJSONArray("resources")).joinToString(" / ")
+                            }
+                        }
+                    }
+                    BLOCK_MUSIC_MEMORY -> {
+                        val creatives = block.optJSONArray("creatives") ?: continue
+                        var firstDate = ""
+                        var season = ""
+                        var period = ""
+                        var playCount = 0
+                        var playText = ""
+                        for (c in 0 until creatives.length()) {
+                            val resources = creatives.optJSONObject(c)?.optJSONArray("resources") ?: continue
+                            for (r in 0 until resources.length()) {
+                                val resource = resources.optJSONObject(r) ?: continue
+                                val ext = resource.optJSONObject("resourceExt") ?: continue
+                                when (resource.optString("resourceType", "")) {
+                                    "FIRST_LISTEN" -> {
+                                        val dto = ext.optJSONObject("musicFirstListenDto") ?: continue
+                                        firstDate = firstNonBlank(dto.optString("date", ""), firstDate)
+                                        season = firstNonBlank(dto.optString("season", ""), season)
+                                        period = firstNonBlank(dto.optString("period", ""), period)
+                                    }
+                                    "TOTAL_PLAY" -> {
+                                        val dto = ext.optJSONObject("musicTotalPlayDto") ?: continue
+                                        playCount = dto.optInt("playCount", 0).coerceAtLeast(0)
+                                        playText = firstNonBlank(
+                                            dto.optString("playCountText", ""),
+                                            dto.optString("text", ""),
+                                            playText,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (firstDate.isNotBlank() || season.isNotBlank() || period.isNotBlank() ||
+                            playCount > 0 || playText.isNotBlank()
+                        ) {
+                            memory = NeteaseMusicMemory(
+                                firstListenDate = firstDate,
+                                season = season,
+                                period = period,
+                                playCount = playCount,
+                                playCountText = playText,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val creatorsData = creatorsRoot.optJSONObject("data") ?: creatorsRoot
+        val roleArray = creatorsData.optJSONArray("songCreatorsRoleVos")
+        val roles = ArrayList<NeteaseCreatorRole>()
+        if (roleArray != null) {
+            for (i in 0 until roleArray.length()) {
+                val role = roleArray.optJSONObject(i) ?: continue
+                val roleName = role.optString("roleName", "")
+                val metas = role.optJSONArray("creatorMetaVOS")
+                val names = ArrayList<String>()
+                if (metas != null) {
+                    for (m in 0 until metas.length()) {
+                        val name = metas.optJSONObject(m)?.optString("artistName", "").orEmpty()
+                        if (name.isNotBlank()) names += name
+                    }
+                }
+                if (roleName.isNotBlank() && names.isNotEmpty()) {
+                    roles += NeteaseCreatorRole(roleName = roleName, artistNames = names)
+                }
+            }
+        }
+        val creatorsSummary = roles.flatMap { it.artistNames }.distinct().joinToString(" / ")
+
+        return NeteaseSongWiki(
+            songId = songId,
+            style = style,
+            albumName = albumName,
+            language = language,
+            publishDate = publishDate,
+            bpm = bpm,
+            entertainment = entertainment,
+            awards = awards,
+            awardTotal = awardTotal,
+            creatorsSummary = creatorsSummary,
+            creatorRoles = roles,
+            musicMemory = memory,
+        )
+    }
+
     /** APK `Lx9.m(JSONObject)` parsing of `/eapi/song/lyric/v1`. */
     fun parseLyrics(songId: Long, root: JSONObject, fetchedAtMs: Long): NeteaseLyrics {
         val lrc = root.optJSONObject("lrc")
@@ -442,6 +685,16 @@ object NeteaseJsonParser {
     private fun JSONObject.optStringOrNull(key: String): String? =
         if (has(key) && !isNull(key)) optString(key, "").takeIf { it.isNotEmpty() } else null
 
+    private fun formatDate(timeMs: Long): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timeMs))
+
+    private fun creativeButtonText(creative: JSONObject): String =
+        creative.optJSONObject("uiElement")
+            ?.optJSONArray("buttons")
+            ?.optJSONObject(0)
+            ?.optString("text", "")
+            .orEmpty()
+
     private fun firstArray(vararg arrays: JSONArray?): JSONArray? = arrays.firstOrNull { it != null }
 
     private fun firstNonBlank(vararg values: String): String = values.firstOrNull { it.isNotBlank() } ?: ""
@@ -486,4 +739,7 @@ object NeteaseJsonParser {
 
     /** APK `xf3.j`: the lowercase `maxBrLevel` values that show the FLAC quality badge. */
     val FLAC_BADGE_LEVELS: Set<String> = setOf("lossless", "hires", "jyeffect", "sky", "jymaster")
+
+    private const val BLOCK_SONG_BASIC = "SONG_PLAY_ABOUT_SONG_BASIC"
+    private const val BLOCK_MUSIC_MEMORY = "SONG_PLAY_ABOUT_MUSIC_MEMORY"
 }

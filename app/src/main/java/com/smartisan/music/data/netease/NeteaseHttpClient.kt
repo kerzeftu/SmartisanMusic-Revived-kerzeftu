@@ -1,5 +1,6 @@
 package com.smartisan.music.data.netease
 
+import com.smartisan.music.data.netease.crypto.XeapiKeyManager
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -56,7 +57,17 @@ class NeteaseHttpClient(
     private val clock: () -> Long = System::currentTimeMillis,
     private val requestIdSuffixGenerator: () -> Int = { Random.nextInt(1000, 10000) },
     private val okHttpClient: OkHttpClient = defaultOkHttpClient(),
+    private val xeapiKeyManager: XeapiKeyManager? = null,
 ) : Closeable {
+
+    /**
+     * Last failure encountered while obtaining the XEAPI key pair. Non-null
+     * means XEAPI requests have fallen back to the legacy `eparams` body and
+     * the network call may fail; callers/UI can surface this state.
+     */
+    @Volatile
+    var lastXeapiKeyFailure: Throwable? = null
+        private set
 
     suspend fun post(path: String, body: JSONObject = JSONObject()): NeteaseResponse {
         require(path.isNotBlank()) { "path must not be blank" }
@@ -103,10 +114,28 @@ class NeteaseHttpClient(
             }
 
             NeteaseCipherMode.XEAPI -> {
-                val encrypted = NeteaseCrypto.xeapiEncrypt(jsonBody)
-                FormBody.Builder()
-                    .add("eparams", encrypted)
-                    .build()
+                val keyManager = xeapiKeyManager
+                val key = keyManager?.getOrRegister()
+                if (key != null) {
+                    val encrypted = NeteaseCrypto.xeapiEncrypt(jsonBody, key)
+                    lastXeapiKeyFailure = null
+                    FormBody.Builder()
+                        .add("B", encrypted.B)
+                        .add("S", encrypted.S)
+                        .add("R", encrypted.R)
+                        .build()
+                } else {
+                    if (keyManager != null) {
+                        lastXeapiKeyFailure = keyManager.lastError
+                            ?: IllegalStateException("XEAPI key registration returned no key")
+                    }
+                    // APK `yb3` falls back to the fixed-key `eparams` body when
+                    // the security key pair is unavailable.
+                    val encrypted = NeteaseCrypto.xeapiEncrypt(jsonBody)
+                    FormBody.Builder()
+                        .add("eparams", encrypted)
+                        .build()
+                }
             }
 
             NeteaseCipherMode.PLAIN -> jsonBody.toRequestBody(JSON_MEDIA_TYPE)
