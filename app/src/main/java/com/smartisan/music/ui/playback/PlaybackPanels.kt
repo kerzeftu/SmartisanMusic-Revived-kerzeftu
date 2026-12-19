@@ -2,11 +2,14 @@ package com.smartisan.music.ui.playback
 
 import android.os.SystemClock
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,15 +21,18 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -52,10 +58,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.smartisan.music.R
+import com.smartisan.music.data.settings.PlaybackLyricsFontSize
+import com.smartisan.music.data.settings.PlaybackLyricsLineSpacing
 import com.smartisan.music.playback.EmbeddedLyrics
 import com.smartisan.music.playback.EmbeddedLyricsLine
 import kotlin.math.abs
@@ -85,12 +94,45 @@ private val PlaybackLyricsSecondaryStyle: TextStyle
             textAlign = TextAlign.Center,
         )
 private val PlaybackLyricsHorizontalPadding = 53.6.dp
-private val PlaybackLyricsLineSpacing = 4.dp
-private val PlaybackLyricsRowHeight = 24.dp
-private val PlaybackLyricsParagraphGap = 16.dp
 private const val PlaybackLyricsSmoothScrollMaxLineJump = 4
 private const val PlaybackLyricsManualScrollResumeDelayMillis = 2_800L
 private const val PlaybackLyricsManualScrollMarkIntervalMillis = 220L
+
+internal data class PlaybackLyricsPreferences(
+    val fontSize: PlaybackLyricsFontSize = PlaybackLyricsFontSize.Standard,
+    val lineSpacing: PlaybackLyricsLineSpacing = PlaybackLyricsLineSpacing.Standard,
+    val onFontSizeChange: (PlaybackLyricsFontSize) -> Unit = {},
+    val onLineSpacingChange: (PlaybackLyricsLineSpacing) -> Unit = {},
+)
+
+internal val LocalPlaybackLyricsPreferences = compositionLocalOf { PlaybackLyricsPreferences() }
+
+private data class PlaybackLyricsLayoutMetrics(
+    val fontSize: TextUnit,
+    val lineSpacing: Dp,
+    val rowHeight: Dp,
+    val paragraphGap: Dp,
+)
+
+private fun PlaybackLyricsPreferences.layoutMetrics(): PlaybackLyricsLayoutMetrics {
+    val (fontSizeValue, rowHeight, paragraphGap) =
+        when (fontSize) {
+            PlaybackLyricsFontSize.Small -> Triple(13f, 22.dp, 14.dp)
+            PlaybackLyricsFontSize.Standard -> Triple(15f, 24.dp, 16.dp)
+            PlaybackLyricsFontSize.Large -> Triple(19f, 30.dp, 20.dp)
+        }
+    return PlaybackLyricsLayoutMetrics(
+        fontSize = fontSizeValue.sp,
+        lineSpacing =
+            when (lineSpacing) {
+                PlaybackLyricsLineSpacing.Compact -> 2.dp
+                PlaybackLyricsLineSpacing.Standard -> 4.dp
+                PlaybackLyricsLineSpacing.Relaxed -> 8.dp
+            },
+        rowHeight = rowHeight,
+        paragraphGap = paragraphGap,
+    )
+}
 
 @Composable
 internal fun PlaybackBottomControls(
@@ -167,6 +209,8 @@ internal fun PlaybackLyricsOverlay(
     currentPositionMs: Long,
     modifier: Modifier = Modifier,
 ) {
+    val lyricsPreferences = LocalPlaybackLyricsPreferences.current
+    val layoutMetrics = lyricsPreferences.layoutMetrics()
     val lyricsTimingKey = if (lyrics?.isTimeSynced == true) currentPositionMs else Long.MIN_VALUE
     val renderModel =
         remember(lyrics, fallbackLines, lyricsTimingKey) {
@@ -208,10 +252,11 @@ internal fun PlaybackLyricsOverlay(
 
         BoxWithConstraints(modifier = modifier) {
             val centerPadding =
-                remember(maxHeight, renderModel) {
+                remember(maxHeight, renderModel, layoutMetrics) {
                     val focusRowHeight =
-                        renderModel.lines.getOrNull(renderModel.focusIndex)?.rowHeight()
-                            ?: PlaybackLyricsRowHeight
+                        renderModel.lines.getOrNull(renderModel.focusIndex)
+                            ?.rowHeight(layoutMetrics)
+                            ?: layoutMetrics.rowHeight
                     ((maxHeight - focusRowHeight) / 2f).coerceAtLeast(0.dp)
                 }
             val visualCenterIndex by
@@ -282,7 +327,7 @@ internal fun PlaybackLyricsOverlay(
                 state = listState,
                 userScrollEnabled = renderModel.mode != PlaybackLyricsMode.Fallback,
                 contentPadding = PaddingValues(vertical = centerPadding),
-                verticalArrangement = Arrangement.spacedBy(PlaybackLyricsLineSpacing),
+                verticalArrangement = Arrangement.spacedBy(layoutMetrics.lineSpacing),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 itemsIndexed(
@@ -297,7 +342,7 @@ internal fun PlaybackLyricsOverlay(
                             PlaybackLyricsSecondaryStyle
                         }
                     Box(
-                        modifier = Modifier.fillMaxWidth().height(line.rowHeight()),
+                        modifier = Modifier.fillMaxWidth().height(line.rowHeight(layoutMetrics)),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (line.text.isNotBlank()) {
@@ -305,11 +350,12 @@ internal fun PlaybackLyricsOverlay(
                                 line = line,
                                 style =
                                     style.copy(
+                                        fontSize = layoutMetrics.fontSize,
                                         color =
                                             style.color.copy(
                                                 alpha =
                                                     alphaForDistance(abs(index - visualCenterIndex))
-                                            )
+                                            ),
                                     ),
                                 highlighted = highlighted,
                             )
@@ -317,6 +363,99 @@ internal fun PlaybackLyricsOverlay(
                     }
                 }
             }
+            PlaybackLyricsSettingsBar(
+                preferences = lyricsPreferences,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlaybackLyricsSettingsBar(
+    preferences: PlaybackLyricsPreferences,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(colorResource(R.color.surface_raised).copy(alpha = 0.92f))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = if (expanded) "收起歌词设置" else "歌词设置",
+            color = colorResource(R.color.panel_action_text),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        if (expanded) {
+            PlaybackLyricsOptionRow(
+                label = "字号",
+                options =
+                    listOf(
+                        "小" to PlaybackLyricsFontSize.Small,
+                        "标准" to PlaybackLyricsFontSize.Standard,
+                        "大" to PlaybackLyricsFontSize.Large,
+                    ),
+                selected = preferences.fontSize,
+                onSelected = preferences.onFontSizeChange,
+            )
+            PlaybackLyricsOptionRow(
+                label = "行距",
+                options =
+                    listOf(
+                        "紧凑" to PlaybackLyricsLineSpacing.Compact,
+                        "标准" to PlaybackLyricsLineSpacing.Standard,
+                        "宽松" to PlaybackLyricsLineSpacing.Relaxed,
+                    ),
+                selected = preferences.lineSpacing,
+                onSelected = preferences.onLineSpacingChange,
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> PlaybackLyricsOptionRow(
+    label: String,
+    options: List<Pair<String, T>>,
+    selected: T,
+    onSelected: (T) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            color = colorResource(R.color.playing_time_text),
+            fontSize = 11.sp,
+            modifier = Modifier.padding(end = 4.dp),
+        )
+        options.forEach { (optionLabel, optionValue) ->
+            val isSelected = optionValue == selected
+            Text(
+                text = optionLabel,
+                color =
+                    colorResource(
+                        if (isSelected) R.color.panel_action_text else R.color.panel_item_text
+                    ),
+                fontSize = 11.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSelected(optionValue) }
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+            )
         }
     }
 }
@@ -351,10 +490,12 @@ private fun PlaybackLyricsLineText(
     }
 }
 
-private fun PlaybackLyricsLineRenderModel.rowHeight(): Dp {
+private fun PlaybackLyricsLineRenderModel.rowHeight(
+    metrics: PlaybackLyricsLayoutMetrics,
+): Dp {
     return when {
-        text.isBlank() -> PlaybackLyricsParagraphGap
-        else -> PlaybackLyricsRowHeight
+        text.isBlank() -> metrics.paragraphGap
+        else -> metrics.rowHeight
     }
 }
 

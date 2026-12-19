@@ -1,0 +1,26 @@
+# T02 Result Block
+
+- **任务**：T02 — 歌词显示偏好持久化与歌词分享文本回退（A4）
+- **状态**：completed
+- **交付物**：
+  - 歌词字号/行距偏好：`app/src/main/java/com/smartisan/music/data/settings/PlaybackSettingsStore.kt`
+  - 歌词 UI 字号与行距切换：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackPanels.kt`
+  - 状态注入与分享入口：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreen.kt`
+  - 分享文件优先 + 文本回退：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreenUtils.kt`
+  - 聚焦单元测试：`app/src/test/java/com/smartisan/music/ui/playback/PlaybackScreenUtilsTest.kt`、`app/src/test/java/com/smartisan/music/ui/playback/PlaybackLyricsRenderModelTest.kt`
+  - 本结果文件：`.harness/runs/run-20261219-cloud-neutral-v1/T02/result.md`
+- **改动范围**：仅修改上述 6 个受控源码/测试文件并新增本结果文件；未改 `structure.md`、`subagent.md`、`state.json`、`ui/navigation`、`ui/songs`；未新增网络代码或依赖。
+- **实现要点**：
+  - 在既有 `PlaybackSettings` 同一数据类中新增 `lyricsFontSize`（Small / Standard / Large，默认 Standard）与 `lyricsLineSpacing`（Compact / Standard / Relaxed），通过 `PlaybackSettingsStore` 的 `lyrics_font_size`、`lyrics_line_spacing` 键持久化，未知值回退 Standard；原有播放设置字段与默认值不变。
+  - 歌词 UI 通过 `LocalPlaybackLyricsPreferences` 读取同一设置源；字号映射 13sp / 15sp / 19sp，同步调整行高与段落间距；在歌词页提供可折叠“歌词设置”面板切换字号/行距，回调直接写入 `PlaybackSettingsStore`，未新增第二套状态源。
+  - `tryShareAudio` 保留原 `ACTION_SEND` + `content://` URI 文件分享路径；当无可用 URI 或启动失败时，回退到 `ACTION_SEND` + `text/plain` 文本分享，包含歌名、歌手、可用的专辑名与 http(s) 链接（从 request/local URI 与 mediaMetadata extras 中提取）。分享按钮在存在当前媒体项时可用，以支持文本回退。
+- **验证**：
+  - 命令：`JAVA_HOME=/home/kerze/work/.chuimeng-tools/jdk21 ANDROID_HOME=/home/kerze/LocStudio/.android-sdk ./gradlew :app:testDebugUnitTest --tests "com.smartisan.music.ui.playback.PlaybackScreenUtilsTest" --tests "com.smartisan.music.ui.playback.PlaybackLyricsRenderModelTest" --console=plain`
+  - 结果：`BUILD SUCCESSFUL`；JUnit XML：`PlaybackScreenUtilsTest` 5 tests / 0 failures / 0 errors，`PlaybackLyricsRenderModelTest` 7 tests / 0 failures / 0 errors（共 12 tests）。
+  - `git diff --check`（6 个受控文件）无输出。
+  - 注：首次编译曾因并行任务的 `LibraryDisplaySettingsStore.kt` 临时可见性错误失败，非 T02 文件；该并行改动修正后最终测试通过。
+- **风险/说明**：
+  - 歌名回退顺序为 `mediaMetadata.displayTitle → title → 未知歌曲`，歌手为 `subtitle → artist → 未知艺术家`；链接仅接受 http/https。
+  - 文本回退在文件分享 Intent 无法启动时触发；若系统分享面板成功打开但没有接收应用，不会自动切换到纯文本（符合保留文件分享流程的要求）。
+- **下一步**：由 lead 合并核对；无阻塞。
+- **提交哈希**：无（未提交）

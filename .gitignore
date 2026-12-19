@@ -20,3 +20,6 @@ Thumbs.db
 
 # Reverse engineering workspace
 /reverse/*
+
+structure.md
+subagent.md

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +51,7 @@ import com.smartisan.music.R
 import com.smartisan.music.data.favorite.FavoriteSongsRepository
 import com.smartisan.music.data.playlist.PlaylistRepository
 import com.smartisan.music.data.settings.PlaybackSettings
+import com.smartisan.music.data.settings.PlaybackSettingsStore
 import com.smartisan.music.isExternalAudioLaunchItem
 import com.smartisan.music.playback.EmbeddedLyrics
 import com.smartisan.music.playback.LocalPlaybackController
@@ -106,6 +108,10 @@ fun PlaybackScreen(
     val playlistRepository =
         remember(context.applicationContext) {
             PlaylistRepository.getInstance(context.applicationContext)
+        }
+    val lyricsSettingsStore =
+        remember(context.applicationContext) {
+            PlaybackSettingsStore(context.applicationContext)
         }
     val entranceTimeMillis = remember { Animatable(0f) }
     val favoriteIds by favoriteRepository.observeFavoriteIds().collectAsState(initial = emptySet())
@@ -683,6 +689,23 @@ fun PlaybackScreen(
                         },
                 contentAlignment = Alignment.TopCenter,
             ) {
+                CompositionLocalProvider(
+                    LocalPlaybackLyricsPreferences provides
+                        PlaybackLyricsPreferences(
+                            fontSize = playbackSettings.lyricsFontSize,
+                            lineSpacing = playbackSettings.lyricsLineSpacing,
+                            onFontSizeChange = { fontSize ->
+                                scope.launch {
+                                    lyricsSettingsStore.setLyricsFontSize(fontSize)
+                                }
+                            },
+                            onLineSpacingChange = { lineSpacing ->
+                                scope.launch {
+                                    lyricsSettingsStore.setLyricsLineSpacing(lineSpacing)
+                                }
+                            },
+                        )
+                ) {
                 PlaybackVisualStage(
                     modifier = Modifier.fillMaxSize(),
                     currentVisualPage = currentVisualPage,
@@ -848,6 +871,7 @@ fun PlaybackScreen(
                         turntableWidth = resolvedWidth
                     },
                 )
+                }
             }
             PlaybackBottomControls(
                 width = bottomControlsWidth,
@@ -895,7 +919,7 @@ fun PlaybackScreen(
             scratchEnabled = playbackSettings.scratchEnabled,
             sleepTimerActive = sleepTimerState.isActive,
             addToPlaylistEnabled = !currentIsExternalAudio,
-            shareEnabled = currentMediaItem?.canShareAudio() == true,
+            shareEnabled = currentMediaItem != null,
             showSleepTimerDialog = showSleepTimerDialog,
             sleepTimerState = sleepTimerState,
             bottomInsetPx = (bottomInset.value * density.density).roundToInt(),

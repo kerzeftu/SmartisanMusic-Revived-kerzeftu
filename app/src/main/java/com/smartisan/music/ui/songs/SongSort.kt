@@ -8,7 +8,38 @@ import java.text.Normalizer
 import java.util.Calendar
 import java.util.Locale
 
-internal fun List<MediaItem>.sortedForSongSort(sortIndex: Int): List<MediaItem> {
+enum class AddedTimeSortOrder {
+    Descending,
+    Ascending,
+}
+
+internal fun AddedTimeSortOrder.toggled(): AddedTimeSortOrder {
+    return if (this == AddedTimeSortOrder.Descending) {
+        AddedTimeSortOrder.Ascending
+    } else {
+        AddedTimeSortOrder.Descending
+    }
+}
+
+internal fun <T> addedTimeOrderComparator(
+    order: AddedTimeSortOrder,
+    generationAdded: (T) -> Long,
+    sortKey: (T) -> String,
+    mediaId: (T) -> String,
+): Comparator<T> {
+    val timeComparator =
+        if (order == AddedTimeSortOrder.Descending) {
+            compareByDescending<T> { generationAdded(it) }
+        } else {
+            compareBy<T> { generationAdded(it) }
+        }
+    return timeComparator.thenBy { sortKey(it) }.thenBy { mediaId(it) }
+}
+
+internal fun List<MediaItem>.sortedForSongSort(
+    sortIndex: Int,
+    addedTimeSortOrder: AddedTimeSortOrder = AddedTimeSortOrder.Descending,
+): List<MediaItem> {
     return when (sortIndex) {
         0 ->
             sortedWith(
@@ -45,15 +76,12 @@ internal fun List<MediaItem>.sortedForSongSort(sortIndex: Int): List<MediaItem> 
             )
         3 ->
             sortedWith(
-                compareByDescending<MediaItem> { item ->
-                        item.generationAdded()
-                    }
-                    .thenBy { item ->
-                        item.songSortKey()
-                    }
-                    .thenBy { item ->
-                        item.mediaId
-                    }
+                addedTimeOrderComparator(
+                    addedTimeSortOrder,
+                    { item -> item.generationAdded() },
+                    { item -> item.songSortKey() },
+                    { item -> item.mediaId },
+                )
             )
         else -> this
     }

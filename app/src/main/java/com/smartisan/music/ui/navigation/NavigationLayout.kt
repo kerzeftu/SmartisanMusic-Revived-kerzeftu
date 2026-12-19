@@ -118,9 +118,9 @@ data class NavigationLayout(
 internal val DefaultDestinationOrder =
     listOf(
         MusicDestination.Playlist,
+        MusicDestination.Songs,
         MusicDestination.Artist,
         MusicDestination.Album,
-        MusicDestination.Songs,
         MusicDestination.Genre,
         MusicDestination.LovedSongs,
         MusicDestination.Folder,
@@ -128,7 +128,9 @@ internal val DefaultDestinationOrder =
 
 internal const val MinBottomDestinationCount = 2
 internal const val MaxBottomDestinationCount = 4
-internal const val DefaultBottomDestinationCount = 4
+
+/** 新安装默认底栏只保留 Playlist、Songs 两个内容入口，加上固定的 More 共三项。 */
+internal const val DefaultBottomDestinationCount = 2
 
 internal fun normalizedNavigationLayout(
     routes: Iterable<String>,

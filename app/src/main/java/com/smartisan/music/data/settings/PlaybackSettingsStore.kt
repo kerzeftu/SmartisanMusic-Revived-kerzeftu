@@ -23,7 +23,37 @@ data class PlaybackSettings(
     val audioFxEnabled: Boolean = false,
     val audioFxPreset: AudioFxPreset = AudioFxPreset.Original,
     val audioFxCustomGainDbPoints: List<Float> = AudioFxDefaultCustomGainDbPoints,
+    val lyricsFontSize: PlaybackLyricsFontSize = PlaybackLyricsFontSize.Standard,
+    val lyricsLineSpacing: PlaybackLyricsLineSpacing = PlaybackLyricsLineSpacing.Standard,
 )
+
+enum class PlaybackLyricsFontSize(
+    val preferenceValue: String,
+) {
+    Small("small"),
+    Standard("standard"),
+    Large("large");
+
+    companion object {
+        fun fromPreference(value: String?): PlaybackLyricsFontSize {
+            return entries.firstOrNull { option -> option.preferenceValue == value } ?: Standard
+        }
+    }
+}
+
+enum class PlaybackLyricsLineSpacing(
+    val preferenceValue: String,
+) {
+    Compact("compact"),
+    Standard("standard"),
+    Relaxed("relaxed");
+
+    companion object {
+        fun fromPreference(value: String?): PlaybackLyricsLineSpacing {
+            return entries.firstOrNull { option -> option.preferenceValue == value } ?: Standard
+        }
+    }
+}
 
 enum class AudioFxPreset(
     val preferenceValue: String,
@@ -97,6 +127,12 @@ class PlaybackSettingsStore(
                 audioFxCustomGainDbPoints = parseAudioFxCustomGainDbPoints(
                     preferences[AudioFxCustomGainDbPointsKey],
                 ),
+                lyricsFontSize = PlaybackLyricsFontSize.fromPreference(
+                    preferences[LyricsFontSizeKey],
+                ),
+                lyricsLineSpacing = PlaybackLyricsLineSpacing.fromPreference(
+                    preferences[LyricsLineSpacingKey],
+                ),
             )
         }
         .distinctUntilChanged()
@@ -132,6 +168,18 @@ class PlaybackSettingsStore(
         }
     }
 
+    suspend fun setLyricsFontSize(fontSize: PlaybackLyricsFontSize) {
+        context.playbackSettingsDataStore.edit { preferences ->
+            preferences[LyricsFontSizeKey] = fontSize.preferenceValue
+        }
+    }
+
+    suspend fun setLyricsLineSpacing(lineSpacing: PlaybackLyricsLineSpacing) {
+        context.playbackSettingsDataStore.edit { preferences ->
+            preferences[LyricsLineSpacingKey] = lineSpacing.preferenceValue
+        }
+    }
+
     private suspend fun setBoolean(
         key: Preferences.Key<Boolean>,
         value: Boolean,
@@ -163,3 +211,5 @@ private val PopcornSoundEnabledKey = booleanPreferencesKey("popcorn_sound_enable
 private val AudioFxEnabledKey = booleanPreferencesKey("audio_fx_enabled")
 private val AudioFxPresetKey = stringPreferencesKey("audio_fx_preset")
 private val AudioFxCustomGainDbPointsKey = stringPreferencesKey("audio_fx_custom_gain_db_points")
+private val LyricsFontSizeKey = stringPreferencesKey("lyrics_font_size")
+private val LyricsLineSpacingKey = stringPreferencesKey("lyrics_line_spacing")

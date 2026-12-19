@@ -1,10 +1,16 @@
 package com.smartisan.music.ui.playback
 
+import com.smartisan.music.data.settings.AudioFxPreset
+import com.smartisan.music.data.settings.PlaybackLyricsFontSize
+import com.smartisan.music.data.settings.PlaybackLyricsLineSpacing
+import com.smartisan.music.data.settings.PlaybackSettings
 import com.smartisan.music.playback.EmbeddedLyrics
 import com.smartisan.music.playback.EmbeddedLyricsLine
 import com.smartisan.music.playback.EmbeddedLyricsToken
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaybackLyricsRenderModelTest {
@@ -96,4 +102,38 @@ class PlaybackLyricsRenderModelTest {
         assertEquals(listOf(true, true, true), model.lines.single().tokens.map { it.active })
     }
 
+    @Test
+    fun `lyrics font size preference provides at least three persistent options`() {
+        val options = PlaybackLyricsFontSize.entries
+
+        assertTrue(options.size >= 3)
+        assertEquals(listOf("small", "standard", "large"), options.map { it.preferenceValue })
+        assertEquals(PlaybackLyricsFontSize.Standard, PlaybackLyricsFontSize.fromPreference(null))
+        assertEquals(PlaybackLyricsFontSize.Small, PlaybackLyricsFontSize.fromPreference("small"))
+        assertEquals(PlaybackLyricsFontSize.Large, PlaybackLyricsFontSize.fromPreference("large"))
+        assertEquals(PlaybackLyricsFontSize.Standard, PlaybackLyricsFontSize.fromPreference("huge"))
+    }
+
+    @Test
+    fun `lyrics line spacing preference round trips and defaults to standard`() {
+        assertEquals(
+            PlaybackLyricsLineSpacing.Standard,
+            PlaybackLyricsLineSpacing.fromPreference(null),
+        )
+        PlaybackLyricsLineSpacing.entries.forEach { option ->
+            assertEquals(option, PlaybackLyricsLineSpacing.fromPreference(option.preferenceValue))
+        }
+    }
+
+    @Test
+    fun `lyrics preferences default to standard without changing playback settings defaults`() {
+        val settings = PlaybackSettings()
+
+        assertEquals(PlaybackLyricsFontSize.Standard, settings.lyricsFontSize)
+        assertEquals(PlaybackLyricsLineSpacing.Standard, settings.lyricsLineSpacing)
+        assertTrue(settings.scratchEnabled)
+        assertFalse(settings.hidePlayerAxisEnabled)
+        assertFalse(settings.popcornSoundEnabled)
+        assertEquals(AudioFxPreset.Original, settings.audioFxPreset)
+    }
 }

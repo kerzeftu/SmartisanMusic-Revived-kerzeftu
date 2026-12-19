@@ -20,21 +20,22 @@ import org.junit.Test
 class NavigationSettingsTest {
 
     @Test
-    fun defaultLayoutMatchesOriginalFivePlusThreeSplit() {
+    fun defaultLayoutMatchesThreeItemCloudNeutralBottomBar() {
         val layout = NavigationLayout()
 
         assertEquals(
             listOf(
                 MusicDestination.Playlist,
-                MusicDestination.Artist,
-                MusicDestination.Album,
                 MusicDestination.Songs,
                 MusicDestination.More,
             ),
             layout.bottomDestinations,
         )
+        assertEquals(3, layout.bottomDestinations.size)
         assertEquals(
             listOf(
+                MusicDestination.Artist,
+                MusicDestination.Album,
                 MusicDestination.Genre,
                 MusicDestination.LovedSongs,
                 MusicDestination.Folder,
@@ -49,12 +50,12 @@ class NavigationSettingsTest {
             NavigationLayout()
                 .swap(
                     MusicDestination.Playlist,
-                    MusicDestination.Genre,
+                    MusicDestination.Artist,
                 )
 
-        assertEquals(MusicDestination.Genre, swapped.bottomDestinations.first())
+        assertEquals(MusicDestination.Artist, swapped.bottomDestinations.first())
         assertEquals(MusicDestination.Playlist, swapped.overflowDestinations.first())
-        assertEquals(4, swapped.bottomCount)
+        assertEquals(MinBottomDestinationCount, swapped.bottomCount)
     }
 
     @Test
@@ -62,16 +63,14 @@ class NavigationSettingsTest {
         val swapped =
             NavigationLayout()
                 .swap(
-                    MusicDestination.Artist,
+                    MusicDestination.Playlist,
                     MusicDestination.Songs,
                 )
 
         assertEquals(
             listOf(
-                MusicDestination.Playlist,
                 MusicDestination.Songs,
-                MusicDestination.Album,
-                MusicDestination.Artist,
+                MusicDestination.Playlist,
                 MusicDestination.More,
             ),
             swapped.bottomDestinations,
@@ -102,9 +101,12 @@ class NavigationSettingsTest {
 
     @Test
     fun demotedDestinationBecomesFirstOverflowItem() {
-        val demoted = NavigationLayout().demote(MusicDestination.Artist)
+        val promoted = NavigationLayout().promote(MusicDestination.Artist)
+        assertTrue(promoted.isPinned(MusicDestination.Artist))
 
-        assertEquals(3, demoted.bottomCount)
+        val demoted = promoted.demote(MusicDestination.Artist)
+
+        assertEquals(MinBottomDestinationCount, demoted.bottomCount)
         assertEquals(MusicDestination.Artist, demoted.overflowDestinations.first())
         assertFalse(demoted.isPinned(MusicDestination.Artist))
     }
@@ -114,7 +116,7 @@ class NavigationSettingsTest {
         val layout = NavigationLayout()
 
         val bottomMove = layout.move(MusicDestination.Songs, 1)
-        val overflowMove = layout.move(MusicDestination.Genre, -1)
+        val overflowMove = layout.move(MusicDestination.Artist, -1)
 
         assertEquals(layout, bottomMove)
         assertEquals(layout, overflowMove)
@@ -124,21 +126,21 @@ class NavigationSettingsTest {
     fun accessibilityMoveReordersWithinEachZone() {
         val layout = NavigationLayout()
 
-        val bottomMove = layout.move(MusicDestination.Artist, 1)
+        val bottomMove = layout.move(MusicDestination.Playlist, 1)
         val overflowMove = layout.move(MusicDestination.Folder, -1)
 
         assertEquals(
             listOf(
-                MusicDestination.Playlist,
-                MusicDestination.Album,
-                MusicDestination.Artist,
                 MusicDestination.Songs,
+                MusicDestination.Playlist,
                 MusicDestination.More,
             ),
             bottomMove.bottomDestinations,
         )
         assertEquals(
             listOf(
+                MusicDestination.Artist,
+                MusicDestination.Album,
                 MusicDestination.Genre,
                 MusicDestination.Folder,
                 MusicDestination.LovedSongs,
@@ -168,7 +170,15 @@ class NavigationSettingsTest {
 
         assertFalse(migrated.isPinned(MusicDestination.Album))
         assertTrue(MusicDestination.Album in migrated.overflowDestinations)
-        assertEquals(3, migrated.bottomCount)
+        assertEquals(MinBottomDestinationCount, migrated.bottomCount)
+        assertEquals(
+            listOf(
+                MusicDestination.Playlist,
+                MusicDestination.Songs,
+                MusicDestination.More,
+            ),
+            migrated.bottomDestinations,
+        )
     }
 
     @Test
@@ -221,6 +231,61 @@ class NavigationSettingsTest {
     }
 
     @Test
+    fun emptyPreferencesUseThreeItemDefault() {
+        val layout = mutablePreferencesOf().toNavigationSettings().layout
+
+        assertEquals(
+            listOf(
+                MusicDestination.Playlist,
+                MusicDestination.Songs,
+                MusicDestination.More,
+            ),
+            layout.bottomDestinations,
+        )
+        assertEquals(MinBottomDestinationCount, layout.bottomCount)
+    }
+
+    @Test
+    fun legacyVersionTwoLayoutKeepsPersistedOrderAndCount() {
+        val preferences =
+            mutablePreferencesOf(
+                stringPreferencesKey("ordered_routes_v2") to
+                    listOf(
+                            MusicDestination.Playlist,
+                            MusicDestination.Artist,
+                            MusicDestination.Album,
+                            MusicDestination.Songs,
+                            MusicDestination.Genre,
+                            MusicDestination.LovedSongs,
+                            MusicDestination.Folder,
+                        )
+                        .joinToString("|") { it.route },
+                intPreferencesKey("bottom_count_v2") to 4,
+            )
+
+        val layout = preferences.toNavigationSettings().layout
+
+        assertEquals(
+            listOf(
+                MusicDestination.Playlist,
+                MusicDestination.Artist,
+                MusicDestination.Album,
+                MusicDestination.Songs,
+                MusicDestination.More,
+            ),
+            layout.bottomDestinations,
+        )
+        assertEquals(
+            listOf(
+                MusicDestination.Genre,
+                MusicDestination.LovedSongs,
+                MusicDestination.Folder,
+            ),
+            layout.overflowDestinations,
+        )
+    }
+
+    @Test
     fun rememberedPinnedDestinationRestoresAsBottomDestination() {
         val settings =
             NavigationSettings(
@@ -253,10 +318,11 @@ class NavigationSettingsTest {
     @Test
     fun temporaryPinDoesNotMutatePersistedLayout() {
         val layout = NavigationLayout(bottomCount = MinBottomDestinationCount)
-        val effective = layout.bottomDestinationsEnsuring(MusicDestination.Songs)
+        val effective = layout.bottomDestinationsEnsuring(MusicDestination.Artist)
 
-        assertTrue(MusicDestination.Songs in effective)
+        assertTrue(MusicDestination.Artist in effective)
+        assertEquals(MusicDestination.More, effective.last())
         assertEquals(MinBottomDestinationCount, layout.bottomCount)
-        assertFalse(layout.isPinned(MusicDestination.Songs))
+        assertFalse(layout.isPinned(MusicDestination.Artist))
     }
 }

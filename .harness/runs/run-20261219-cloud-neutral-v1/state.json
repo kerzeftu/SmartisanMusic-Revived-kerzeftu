@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "run_id": "run-20261219-cloud-neutral-v1",
+  "phase": "IDLE",
+  "run_scale": "small",
+  "brief": "brief.v1",
+  "max_parallel": 8,
+  "task_retry": 0,
+  "output_root": ".harness/runs/run-20261219-cloud-neutral-v1/",
+  "budget": {"max_dispatches": 8, "used": 4, "warn_ratio": 0.8},
+  "anchors": {
+    "A1": {"tasks": ["T01"], "status": "done"},
+    "A2": {"tasks": ["T04"], "status": "blocked"},
+    "A3": {"tasks": ["T04"], "status": "blocked"},
+    "A4": {"tasks": ["T02"], "status": "done"},
+    "A5": {"tasks": ["T03"], "status": "done"},
+    "A6": {"tasks": ["T01", "T02", "T03", "T04"], "status": "done"}
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "status": "succeeded",
+      "anchor": "A1",
+      "role": "implementer",
+      "goal": "将默认底栏调整为两个现有内容入口加 More，并保持旧导航布局兼容；不伪造不存在的云音乐连接。",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": ["brief.v1", "structure.md", "app/src/main/java/com/smartisan/music/ui/navigation/NavigationLayout.kt:1-170", "app/src/main/java/com/smartisan/music/data/settings/NavigationSettingsStore.kt:26-114", "app/src/main/java/com/smartisan/music/ui/shell/tabs/MusicBottomBar.kt"],
+      "owned_paths": ["app/src/main/java/com/smartisan/music/ui/navigation/NavigationLayout.kt", "app/src/main/java/com/smartisan/music/data/settings/NavigationSettingsStore.kt", "app/src/test/java/com/smartisan/music/data/settings/NavigationSettingsTest.kt", ".harness/runs/run-20261219-cloud-neutral-v1/T01/"],
+      "forbidden_paths": ["structure.md", "subagent.md", ".harness/runs/run-20261219-cloud-neutral-v1/state.json", "app/src/main/java/com/smartisan/music/ui/playback/", "app/src/main/java/com/smartisan/music/ui/songs/"],
+      "depends_on": [],
+      "deliverables": ["app/src/main/java/com/smartisan/music/ui/navigation/NavigationLayout.kt", "app/src/test/java/com/smartisan/music/data/settings/NavigationSettingsTest.kt", ".harness/runs/run-20261219-cloud-neutral-v1/T01/result.md"],
+      "acceptance": ["新安装默认 bottomDestinations 为 Playlist、Songs、More，底栏项数为 3（evidence: app/src/main/java/com/smartisan/music/ui/navigation/NavigationLayout.kt）", "已有持久化 ordered_routes_v2/bottom_count_v2 仍可归一化（evidence: app/src/main/java/com/smartisan/music/data/settings/NavigationSettingsStore.kt）", "新增/更新导航单测通过（evidence: app/src/test/java/com/smartisan/music/data/settings/NavigationSettingsTest.kt）"]
+    },
+    {
+      "id": "T02",
+      "status": "succeeded",
+      "anchor": "A4",
+      "role": "implementer",
+      "goal": "为歌词增加可持久化字号/显示偏好，并扩展分享为文件优先、纯文本回退。",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": ["brief.v1", "structure.md", "app/src/main/java/com/smartisan/music/data/settings/PlaybackSettingsStore.kt:19-165", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackPanels.kt:163-350", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreen.kt:480-520,680-950", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreenUtils.kt:1-130"],
+      "owned_paths": ["app/src/main/java/com/smartisan/music/data/settings/PlaybackSettingsStore.kt", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackPanels.kt", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreen.kt", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreenUtils.kt", "app/src/test/java/com/smartisan/music/ui/playback/PlaybackScreenUtilsTest.kt", "app/src/test/java/com/smartisan/music/ui/playback/PlaybackLyricsRenderModelTest.kt", ".harness/runs/run-20261219-cloud-neutral-v1/T02/"],
+      "forbidden_paths": ["structure.md", "subagent.md", ".harness/runs/run-20261219-cloud-neutral-v1/state.json", "app/src/main/java/com/smartisan/music/ui/navigation/", "app/src/main/java/com/smartisan/music/ui/songs/"],
+      "depends_on": [],
+      "deliverables": ["app/src/main/java/com/smartisan/music/data/settings/PlaybackSettingsStore.kt", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackPanels.kt", "app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreenUtils.kt", ".harness/runs/run-20261219-cloud-neutral-v1/T02/result.md"],
+      "acceptance": ["歌词字号至少三档并经 PlaybackSettingsStore 持久化（evidence: PlaybackSettingsStore.kt and PlaybackPanels.kt）", "分享保留 ACTION_SEND 文件路径且无可分享 URI 时生成歌名/歌手纯文本（evidence: PlaybackScreenUtils.kt）", "受影响 JVM tests pass（evidence: app/src/test/java/com/smartisan/music/ui/playback/*Test.kt）"]
+    },
+    {
+      "id": "T03",
+      "status": "succeeded",
+      "anchor": "A5",
+      "role": "implementer",
+      "goal": "让本地歌曲 AddedTime 支持正序/倒序切换并持久化，保持现有其它排序与队列不变。",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": ["brief.v1", "structure.md", "app/src/main/java/com/smartisan/music/ui/songs/SongSort.kt:11-217", "app/src/main/java/com/smartisan/music/ui/songs/SongsPage.kt:1-180", "app/src/main/java/com/smartisan/music/data/settings/LibraryDisplaySettingsStore.kt:1-220"],
+      "owned_paths": ["app/src/main/java/com/smartisan/music/ui/songs/SongSort.kt", "app/src/main/java/com/smartisan/music/ui/songs/SongsPage.kt", "app/src/main/java/com/smartisan/music/data/settings/LibraryDisplaySettingsStore.kt", "app/src/test/java/com/smartisan/music/ui/songs/SongSortTest.kt", ".harness/runs/run-20261219-cloud-neutral-v1/T03/"],
+      "forbidden_paths": ["structure.md", "subagent.md", ".harness/runs/run-20261219-cloud-neutral-v1/state.json", "app/src/main/java/com/smartisan/music/ui/navigation/", "app/src/main/java/com/smartisan/music/ui/playback/"],
+      "depends_on": [],
+      "deliverables": ["app/src/main/java/com/smartisan/music/ui/songs/SongSort.kt", "app/src/main/java/com/smartisan/music/ui/songs/SongsPage.kt", ".harness/runs/run-20261219-cloud-neutral-v1/T03/result.md"],
+      "acceptance": ["AddedTime 可选 ascending/descending，默认保持既有 descending（evidence: SongSort.kt）", "排序偏好跨重组/重启可读取且不改播放队列（evidence: LibraryDisplaySettingsStore.kt and SongsPage.kt）", "排序单测覆盖两个方向并通过（evidence: app/src/test/java/com/smartisan/music/ui/songs/SongSortTest.kt）"]
+    },
+    {
+      "id": "T04",
+      "status": "blocked",
+      "anchor": "A2/A3",
+      "role": "researcher",
+      "goal": "核实云音乐/网易云连接与最近内容数据源，形成不伪造能力的阻塞说明和可执行下一步。",
+      "brief": "brief.v1",
+      "updates_structure": false,
+      "inputs": ["brief.v1", "structure.md", "app/src/main/java/com/smartisan/music/ui/", "app/src/main/java/com/smartisan/music/data/", "app/src/main/AndroidManifest.xml"],
+      "owned_paths": [".harness/runs/run-20261219-cloud-neutral-v1/T04/"],
+      "forbidden_paths": ["structure.md", "subagent.md", ".harness/runs/run-20261219-cloud-neutral-v1/state.json", "app/src/main/java/"],
+      "depends_on": [],
+      "deliverables": [".harness/runs/run-20261219-cloud-neutral-v1/T04/findings.md"],
+      "acceptance": ["列出检索范围与无/有实现的证据路径", "明确 A2/A3 当前能否实现及阻塞原因", "给出不超过三步的后续接入方案，不新增代码"]
+    }
+  ],
+  "checks": {
+    "git_diff_check": "passed",
+    "unit_tests": "passed: :app:testDebugUnitTest (BUILD SUCCESSFUL)",
+    "cloud_audit": "blocked: no cloud/NetEase implementation in current main",
+    "report": "written"
+  },
+  "notes": ["PRD 与目标/非目标/硬约束已逐条对账；网易云连接缺失是代码事实，不以假实现替代。"]
+}

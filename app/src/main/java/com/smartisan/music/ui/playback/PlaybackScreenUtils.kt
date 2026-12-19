@@ -56,21 +56,74 @@ internal fun MediaItem.resolveDeleteTarget(): PlaybackDeleteTargetResult {
     )
 }
 
-internal fun MediaItem.canShareAudio(): Boolean {
-    return localConfiguration?.uri?.scheme == ContentResolver.SCHEME_CONTENT
+internal data class PlaybackShareText(
+    val subject: String,
+    val body: String,
+)
+
+internal fun buildPlaybackShareText(
+    title: String,
+    artist: String,
+    albumTitle: String? = null,
+    link: String? = null,
+): PlaybackShareText {
+    val resolvedTitle = title.trim()
+    val resolvedArtist = artist.trim()
+    val resolvedAlbum = albumTitle?.trim()?.takeIf(String::isNotBlank)
+    val resolvedLink = link?.trim()?.takeIf(String::isNotBlank)
+    val subject =
+        listOf(resolvedTitle, resolvedArtist)
+            .filter(String::isNotBlank)
+            .joinToString(" - ")
+    val body =
+        buildList {
+                if (resolvedTitle.isNotBlank()) add(resolvedTitle)
+                if (resolvedArtist.isNotBlank()) add(resolvedArtist)
+                resolvedAlbum?.let { album -> add(album) }
+                resolvedLink?.let { link -> add(link) }
+            }
+            .joinToString("\n")
+    return PlaybackShareText(subject = subject, body = body)
+}
+
+internal fun resolvePlaybackShareLink(
+    requestMediaUri: String?,
+    localMediaUri: String?,
+    additionalCandidates: List<String> = emptyList(),
+): String? {
+    return (listOf(requestMediaUri, localMediaUri) + additionalCandidates)
+        .asSequence()
+        .mapNotNull { candidate -> candidate?.trim()?.takeIf(String::isNotBlank) }
+        .firstOrNull { candidate ->
+            candidate.startsWith("http://", ignoreCase = true) ||
+                candidate.startsWith("https://", ignoreCase = true)
+        }
 }
 
 internal fun Context.tryShareAudio(mediaItem: MediaItem): Boolean {
+    val fileShareIntent = mediaItem.createFileShareIntent(this)
+    if (fileShareIntent != null && startShareActivity(fileShareIntent)) {
+        return true
+    }
+    val shareText =
+        buildPlaybackShareText(
+            title = mediaItem.shareTitle(getString(R.string.unknown_song_title)),
+            artist = mediaItem.shareArtist(getString(R.string.unknown_artist)),
+            albumTitle = mediaItem.mediaMetadata.albumTitle?.toString(),
+            link = mediaItem.shareLink(),
+        )
+    return startShareActivity(createTextShareIntent(this, shareText))
+}
+
+private fun MediaItem.createFileShareIntent(context: Context): Intent? {
     val shareUri =
-        mediaItem.localConfiguration?.uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
-            ?: return false
-    val title =
-        mediaItem.mediaMetadata.title?.toString()?.takeIf(String::isNotBlank)
-            ?: getString(R.string.unknown_song_title)
+        localConfiguration?.uri?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
+            ?: return null
+    val title = shareTitle(context.getString(R.string.unknown_song_title))
     val mimeType =
         sequenceOf(
-                mediaItem.localConfiguration?.mimeType,
-                runCatching { contentResolver.getType(shareUri) }.getOrNull(),
+                localConfiguration?.mimeType,
+                runCatching { context.contentResolver.getType(shareUri) }.getOrNull(),
             )
             .mapNotNull { candidate ->
                 candidate?.trim()?.lowercase(Locale.ROOT)?.takeIf(String::isShareableAudioMimeType)
@@ -84,14 +137,52 @@ internal fun Context.tryShareAudio(mediaItem: MediaItem): Boolean {
             putExtra(Intent.EXTRA_TITLE, title)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-    val chooserIntent =
-        Intent.createChooser(sendIntent, getString(R.string.share)).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return Intent.createChooser(sendIntent, context.getString(R.string.share)).apply {
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+}
+
+private fun createTextShareIntent(context: Context, shareText: PlaybackShareText): Intent {
+    val sendIntent =
+        Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, shareText.subject)
+            putExtra(Intent.EXTRA_TEXT, shareText.body)
+            putExtra(Intent.EXTRA_TITLE, shareText.subject)
         }
+    return Intent.createChooser(sendIntent, context.getString(R.string.share))
+}
+
+private fun Context.startShareActivity(intent: Intent): Boolean {
     return runCatching {
-        startActivity(chooserIntent)
+        startActivity(intent)
     }
         .isSuccess
+}
+
+private fun MediaItem.shareTitle(unknownTitle: String): String {
+    return mediaMetadata.displayTitle?.toString()?.takeIf(String::isNotBlank)
+        ?: mediaMetadata.title?.toString()?.takeIf(String::isNotBlank)
+        ?: unknownTitle
+}
+
+private fun MediaItem.shareArtist(unknownArtist: String): String {
+    return mediaMetadata.subtitle?.toString()?.takeIf(String::isNotBlank)
+        ?: mediaMetadata.artist?.toString()?.takeIf(String::isNotBlank)
+        ?: unknownArtist
+}
+
+private fun MediaItem.shareLink(): String? {
+    val extras = mediaMetadata.extras
+    val extraCandidates =
+        extras?.keySet().orEmpty().mapNotNull { key ->
+            runCatching { extras?.getString(key) }.getOrNull()
+        }
+    return resolvePlaybackShareLink(
+        requestMediaUri = requestMetadata.mediaUri?.toString(),
+        localMediaUri = localConfiguration?.uri?.toString(),
+        additionalCandidates = extraCandidates,
+    )
 }
 
 private fun Uri.isMediaStoreUri(): Boolean {

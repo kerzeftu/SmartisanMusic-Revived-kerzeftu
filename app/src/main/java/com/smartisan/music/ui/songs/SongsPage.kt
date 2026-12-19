@@ -1,5 +1,7 @@
 package com.smartisan.music.ui.songs
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +22,7 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -27,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import com.smartisan.music.R
+import com.smartisan.music.data.settings.LibraryDisplaySettings
+import com.smartisan.music.data.settings.LibraryDisplaySettingsStore
 import com.smartisan.music.playback.LocalPlaybackBrowser
 import com.smartisan.music.playback.replaceQueueAndPlay
 import com.smartisan.music.playback.replaceQueueAndPlayShuffled
@@ -56,13 +61,21 @@ internal fun SongsPage(
     playbackBarOverlayHeight: Dp = 0.dp,
 ) {
     val browser = LocalPlaybackBrowser.current
+    val context = LocalContext.current
+    val libraryDisplaySettingsStore =
+        remember(context.applicationContext) {
+            LibraryDisplaySettingsStore(context.applicationContext)
+        }
+    val libraryDisplaySettings by
+        libraryDisplaySettingsStore.settings.collectAsState(initial = LibraryDisplaySettings())
+    val addedTimeSortOrder = libraryDisplaySettings.addedTimeSortOrder
     val playback = rememberSongPlaybackState()
     var selectedSortIndex by remember { mutableIntStateOf(0) }
     val sortedSongs =
-        remember(mediaItems, hiddenMediaIds, selectedSortIndex) {
+        remember(mediaItems, hiddenMediaIds, selectedSortIndex, addedTimeSortOrder) {
             mediaItems
                 .filterNot { it.mediaId in hiddenMediaIds }
-                .sortedForSongSort(selectedSortIndex)
+                .sortedForSongSort(selectedSortIndex, addedTimeSortOrder)
         }
     val displayMode = selectedSortIndex.toSongSortDisplayMode()
     val rows =
@@ -73,7 +86,7 @@ internal fun SongsPage(
     val scope = rememberCoroutineScope()
     var openKey by remember { mutableStateOf<String?>(null) }
     var swipeActive by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedSortIndex) {
+    LaunchedEffect(selectedSortIndex, addedTimeSortOrder) {
         openKey = null
         swipeActive = false
         list.scrollToItem(0)
@@ -92,7 +105,6 @@ internal fun SongsPage(
             rememberSmartisanDrawablePainter(R.drawable.letters_bar_background).intrinsicSize.width
     val moreWidth =
         rememberSmartisanDrawablePainter(R.drawable.btn_more_selector).intrinsicSize.width
-    val context = LocalContext.current
     val density = LocalDensity.current
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val checkboxBounds = remember { mutableMapOf<String, Rect>() }
@@ -100,6 +112,18 @@ internal fun SongsPage(
     Column(modifier.fillMaxSize().libraryTexture()) {
         if (sortedSongs.isNotEmpty()) {
             SmartisanSongsSortHeader(selectedSortIndex, { selectedSortIndex = it })
+            if (displayMode == SongSortDisplayMode.AddedTime) {
+                AddedTimeSortOrderControl(
+                    order = addedTimeSortOrder,
+                    onToggle = {
+                        scope.launch {
+                            libraryDisplaySettingsStore.setAddedTimeSortOrder(
+                                addedTimeSortOrder.toggled()
+                            )
+                        }
+                    },
+                )
+            }
             Column(Modifier.graphicsLayer { alpha = if (editMode) .22f else 1f }) {
                 LibraryPlayActions(
                     !editMode,
@@ -258,5 +282,42 @@ internal fun SongsPage(
                 subtitle = stringResource(R.string.show_song),
             )
         }
+    }
+}
+
+@Composable
+private fun AddedTimeSortOrderControl(
+    order: AddedTimeSortOrder,
+    onToggle: () -> Unit,
+) {
+    val label =
+        when (order) {
+            AddedTimeSortOrder.Descending -> "添加时间：倒序（最新在前）"
+            AddedTimeSortOrder.Ascending -> "添加时间：正序（最早在前）"
+        }
+    Box(
+        Modifier.fillMaxWidth()
+            .background(colorResource(R.color.surface_card))
+            .padding(
+                start = dimensionResource(R.dimen.button_group_left_right_padding),
+                end = dimensionResource(R.dimen.button_group_left_right_padding),
+                top = 4.dp,
+                bottom = 6.dp,
+            ),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        BasicText(
+            label,
+            Modifier.clickable(role = Role.Button, onClick = onToggle)
+                .background(colorResource(R.color.surface_raised))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            style =
+                TextStyle(
+                    fontSize = 12.5.sp,
+                    color = colorResource(R.color.title_text_color),
+                    platformStyle = PlatformTextStyle(includeFontPadding = true),
+                ),
+            maxLines = 1,
+        )
     }
 }

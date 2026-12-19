@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.smartisan.music.ui.album.AlbumViewMode
+import com.smartisan.music.ui.songs.AddedTimeSortOrder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -19,6 +20,7 @@ private val Context.libraryDisplaySettingsDataStore by preferencesDataStore(
 data class LibraryDisplaySettings(
     val albumViewMode: AlbumViewMode = AlbumViewMode.List,
     val artistAlbumViewMode: AlbumViewMode = AlbumViewMode.List,
+    val addedTimeSortOrder: AddedTimeSortOrder = AddedTimeSortOrder.Descending,
 )
 
 class LibraryDisplaySettingsStore(
@@ -30,6 +32,7 @@ class LibraryDisplaySettingsStore(
             LibraryDisplaySettings(
                 albumViewMode = preferences[AlbumViewModeKey].toAlbumViewMode(),
                 artistAlbumViewMode = preferences[ArtistAlbumViewModeKey].toAlbumViewMode(),
+                addedTimeSortOrder = preferences[AddedTimeSortOrderKey].toAddedTimeSortOrder(),
             )
         }
         .distinctUntilChanged()
@@ -40,6 +43,12 @@ class LibraryDisplaySettingsStore(
 
     suspend fun setArtistAlbumViewMode(mode: AlbumViewMode) {
         setAlbumViewMode(ArtistAlbumViewModeKey, mode)
+    }
+
+    suspend fun setAddedTimeSortOrder(order: AddedTimeSortOrder) {
+        context.libraryDisplaySettingsDataStore.edit { preferences ->
+            preferences[AddedTimeSortOrderKey] = order.name
+        }
     }
 
     private suspend fun setAlbumViewMode(
@@ -58,5 +67,12 @@ private fun String?.toAlbumViewMode(): AlbumViewMode {
     } ?: AlbumViewMode.List
 }
 
+internal fun String?.toAddedTimeSortOrder(): AddedTimeSortOrder {
+    return this?.let { value ->
+        runCatching { AddedTimeSortOrder.valueOf(value) }.getOrNull()
+    } ?: AddedTimeSortOrder.Descending
+}
+
 private val AlbumViewModeKey = stringPreferencesKey("album_view_mode")
 private val ArtistAlbumViewModeKey = stringPreferencesKey("artist_album_view_mode")
+private val AddedTimeSortOrderKey = stringPreferencesKey("added_time_sort_order")

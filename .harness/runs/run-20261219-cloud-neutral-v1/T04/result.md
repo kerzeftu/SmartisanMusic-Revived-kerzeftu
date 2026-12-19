@@ -1,0 +1,21 @@
+# T04 Result Block
+
+- **任务**：T04 — 云音乐/网易云连接与最近内容数据源审计（A2/A3）
+- **状态**：completed（审计完成）；**A2、A3 实现均 blocked**（A2 不可实现；A3 仅本地子集需另行授权）
+- **交付物**：
+  - `.harness/runs/run-20261219-cloud-neutral-v1/T04/findings.md`
+  - `.harness/runs/run-20261219-cloud-neutral-v1/T04/result.md`
+- **改动**：仅新增上述 T04 文档；未修改任何 `app/` 源码、未提交
+- **验证**：只读审计；未运行 Gradle（无源码改动）。检索范围与命令见 `findings.md` §1
+- **关键证据**：
+  - 云/网易云：`app/src` 全量检索 **0 命中**；`ui/navigation/MusicDestination.kt:14-62` 无云音乐目的地；`ui/`、`data/` 无云/网易云包；"每日推荐"仅为 dimen/drawable 名复用（`res/values/smartisan_tokens.xml:3`、`ui/shell/playback/PlaybackBar.kt:123`、`ui/search/GlobalSearchScreen.kt:721`）
+  - 网络/连接/账号：`app/src/main/AndroidManifest.xml:5-18` 无 `INTERNET`，`ACCESS_NETWORK_STATE` 被 `tools:node="remove"`（7-9 行）；`README.md:59`、`README_EN.md:59` 明确不依赖网络；`app/build.gradle.kts:54-88` 无 HTTP 依赖；无连接/账号状态源
+  - 最近内容：`data/playback/PlaybackStatsDatabase.kt:16-22,33-37` 写入 `updatedAt` 但读取时丢弃；`data/playlist/PlaylistDatabase.kt:20-26,44-49,72-81` 只有内容修改时间、无 `lastOpenedAt`；`ui/album/AlbumModels.kt:15-25,27-76` 专辑仅内存派生；打开事件为 UI 瞬态（`ui/playlist/PlaylistPage.kt:308-316`、`ui/shell/MusicAppShell.kt:848-851`）
+- **测试**：未新增/未运行；审计发现 `PlaybackStats` 在 `app/src/test` 与 `app/src/androidTest` 中 **0 测试**，A3 若实施需补测
+- **风险/阻塞**：
+  - A2 依赖的网易云连接、账号状态、云内容与推荐数据完全不存在，补齐属于本次非目标禁止的"凭空新增网易云网络能力"（`brief.v1.md:4`、`subagent.md:24`）
+  - A3 按 PRD 范围被云数据层和最近打开持久化缺失阻塞；本地子集可作为降级方案，但需 lead/用户确认范围调整
+  - 审计期间 T01/T03 并行修改导航与排序文件，未影响本结论；T04 未触碰其写范围
+  - 不得用假连接/空推荐页冒充云音乐
+- **下一步**（详见 `findings.md` §7）：1) lead/用户确认 A2/A3 阻塞或批准本地降级范围；2) 若降级，另立任务实现 `lastPlayedAt`/最近打开存储与统一排序测试；3) 若需真实网易云，另立任务设计并授权网络接入（含 Manifest/依赖变更）
+- **提交哈希**：无（未提交）
