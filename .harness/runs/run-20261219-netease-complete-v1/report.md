@@ -47,3 +47,10 @@ A1 done（WebView 登录，真机未验证）；A2 done（XEAPI 密钥链，真�
 
 ## 9. 下一步
 真机安装 release APK，验证网页登录、推荐/搜索、云曲播放、评论、歌词/分享、音质与 IP 伪装、缓存清理；再根据真实响应补齐失败态文案与未验证端点（电台分类等）。
+
+## 10. 0.4.0 发布后闪退修复
+- 现象：真机安装 0.4.0 后先显示界面、数秒内闪退。Android 15 模拟器（联网）复现，异常：`java.lang.IllegalArgumentException: Only VectorDrawables and rasterized asset types are supported ex. PNG, JPG, WEBP`。
+- 根因：`ui/cloud/CloudComponents.kt:205` 以 `painterResource(R.drawable.tabbar_album_selector)` 加载 selector XML；云端数据加载成功后渲染 `CloudArtworkPlaceholder` 触发。
+- 修复：改用 `rememberSmartisanDrawablePainter(R.drawable.tabbar_album_selector)`（commit `f22e5d2`，已推送 main）。
+- 验证：修复后模拟器进程存活、云音乐首页成功渲染每日推荐（`adb` 无 FATAL）；`./gradlew :app:testDebugUnitTest` BUILD SUCCESSFUL（342 tests）。
+- 签名发布：release 产物以 `/home/kerze/SmartisanMusic-signing/test.ks`（alias `test`，storepass/keypass `test123`）v1+v2+v3 签名，sha256 `435327bbde511b32ea2ff5eb56a62084c7947537e951657132d6aabe514a7f9f`；已替换桌面路径 `SmartisanMusic-Revived-0.4.0.apk`。若手机升级提示签名不一致，需先卸载旧 0.4.0 再安装。
