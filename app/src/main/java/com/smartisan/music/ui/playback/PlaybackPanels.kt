@@ -386,7 +386,12 @@ private fun PlaybackLyricsSettingsBar(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = if (expanded) "收起歌词设置" else "歌词设置",
+            text =
+                if (expanded) {
+                    PlaybackLyricsCopy.SettingsExpandedTitle
+                } else {
+                    PlaybackLyricsCopy.SettingsTitle
+                },
             color = colorResource(R.color.panel_action_text),
             fontSize = 11.sp,
             fontWeight = FontWeight.Medium,
@@ -398,24 +403,14 @@ private fun PlaybackLyricsSettingsBar(
         )
         if (expanded) {
             PlaybackLyricsOptionRow(
-                label = "字号",
-                options =
-                    listOf(
-                        "小" to PlaybackLyricsFontSize.Small,
-                        "标准" to PlaybackLyricsFontSize.Standard,
-                        "大" to PlaybackLyricsFontSize.Large,
-                    ),
+                label = PlaybackLyricsCopy.FontSizeLabel,
+                options = PlaybackLyricsCopy.fontSizeOptions,
                 selected = preferences.fontSize,
                 onSelected = preferences.onFontSizeChange,
             )
             PlaybackLyricsOptionRow(
-                label = "行距",
-                options =
-                    listOf(
-                        "紧凑" to PlaybackLyricsLineSpacing.Compact,
-                        "标准" to PlaybackLyricsLineSpacing.Standard,
-                        "宽松" to PlaybackLyricsLineSpacing.Relaxed,
-                    ),
+                label = PlaybackLyricsCopy.LineSpacingLabel,
+                options = PlaybackLyricsCopy.lineSpacingOptions,
                 selected = preferences.lineSpacing,
                 onSelected = preferences.onLineSpacingChange,
             )

@@ -507,9 +507,15 @@ fun PlaybackScreen(
             key3 = trackLyrics,
         ) {
             val mediaItem = state.mediaItem
-            value = trackLyrics ?: mediaItem?.let(NowPlayingLyricsRepository::peek)
+            val isCloudItem = mediaItem?.playbackNeteaseSongId() != null
+            value = trackLyrics ?: mediaItem?.takeIf { !isCloudItem }?.let(NowPlayingLyricsRepository::peek)
             if (trackLyrics == null && mediaItem != null) {
-                value = NowPlayingLyricsRepository.load(context, mediaItem)
+                value =
+                    if (isCloudItem) {
+                        loadPlaybackCloudLyrics(context, mediaItem)
+                    } else {
+                        NowPlayingLyricsRepository.load(context, mediaItem)
+                    }
             }
         }
     val artworkRequestKey = state.mediaItem?.artworkRequestKey()

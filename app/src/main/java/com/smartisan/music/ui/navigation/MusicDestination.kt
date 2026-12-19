@@ -11,6 +11,14 @@ enum class MusicDestination(
     @param:DrawableRes val overflowIconRes: Int,
     val movable: Boolean = true,
 ) {
+    CloudMusic(
+        route = "cloud_music",
+        // Placeholder until the cloud tab label resource is added at integration time.
+        labelRes = R.string.app_name,
+        // Placeholder until the cloud tab selector is restored at integration time.
+        bottomIconRes = R.drawable.tabbar_album_selector,
+        overflowIconRes = R.drawable.morepage_album_selector,
+    ),
     Playlist(
         route = "playlist",
         labelRes = R.string.tab_play_list,

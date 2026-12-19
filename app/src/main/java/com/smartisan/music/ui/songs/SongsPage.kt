@@ -111,10 +111,12 @@ internal fun SongsPage(
     var listOrigin by remember { mutableStateOf(Offset.Zero) }
     Column(modifier.fillMaxSize().libraryTexture()) {
         if (sortedSongs.isNotEmpty()) {
+            val addedTimeSortTitle = stringResource(R.string.sort_by_song_update_time)
             SmartisanSongsSortHeader(selectedSortIndex, { selectedSortIndex = it })
             if (displayMode == SongSortDisplayMode.AddedTime) {
                 AddedTimeSortOrderControl(
                     order = addedTimeSortOrder,
+                    sortTitle = addedTimeSortTitle,
                     onToggle = {
                         scope.launch {
                             libraryDisplaySettingsStore.setAddedTimeSortOrder(
@@ -288,13 +290,10 @@ internal fun SongsPage(
 @Composable
 private fun AddedTimeSortOrderControl(
     order: AddedTimeSortOrder,
+    sortTitle: String,
     onToggle: () -> Unit,
 ) {
-    val label =
-        when (order) {
-            AddedTimeSortOrder.Descending -> "添加时间：倒序（最新在前）"
-            AddedTimeSortOrder.Ascending -> "添加时间：正序（最早在前）"
-        }
+    val label = addedTimeSortOrderLabel(order, sortTitle)
     Box(
         Modifier.fillMaxWidth()
             .background(colorResource(R.color.surface_card))

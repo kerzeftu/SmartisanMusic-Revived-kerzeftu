@@ -106,13 +106,23 @@ internal fun Context.tryShareAudio(mediaItem: MediaItem): Boolean {
         return true
     }
     val shareText =
-        buildPlaybackShareText(
-            title = mediaItem.shareTitle(getString(R.string.unknown_song_title)),
-            artist = mediaItem.shareArtist(getString(R.string.unknown_artist)),
-            albumTitle = mediaItem.mediaMetadata.albumTitle?.toString(),
-            link = mediaItem.shareLink(),
+        mediaItem.toPlaybackShareText(
+            unknownTitle = getString(R.string.unknown_song_title),
+            unknownArtist = getString(R.string.unknown_artist),
         )
     return startShareActivity(createTextShareIntent(this, shareText))
+}
+
+internal fun MediaItem.toPlaybackShareText(
+    unknownTitle: String,
+    unknownArtist: String,
+): PlaybackShareText {
+    return buildPlaybackShareText(
+        title = shareTitle(unknownTitle),
+        artist = shareArtist(unknownArtist),
+        albumTitle = mediaMetadata.albumTitle?.toString(),
+        link = playbackShareLink(),
+    )
 }
 
 private fun MediaItem.createFileShareIntent(context: Context): Intent? {
@@ -172,13 +182,14 @@ private fun MediaItem.shareArtist(unknownArtist: String): String {
         ?: unknownArtist
 }
 
-private fun MediaItem.shareLink(): String? {
+internal fun MediaItem.playbackShareLink(): String? {
     val extras = mediaMetadata.extras
     val extraCandidates =
         extras?.keySet().orEmpty().mapNotNull { key ->
             runCatching { extras?.getString(key) }.getOrNull()
         }
-    return resolvePlaybackShareLink(
+    return resolvePlaybackShareLinkForSong(
+        songId = playbackNeteaseSongId(),
         requestMediaUri = requestMetadata.mediaUri?.toString(),
         localMediaUri = localConfiguration?.uri?.toString(),
         additionalCandidates = extraCandidates,

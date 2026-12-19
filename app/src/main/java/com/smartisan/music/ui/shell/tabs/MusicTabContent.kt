@@ -136,6 +136,7 @@ internal fun MusicTabContent(
         )
 
         when (destination) {
+            MusicDestination.CloudMusic -> Unit
             MusicDestination.Songs -> Unit
             MusicDestination.Album -> Unit
             MusicDestination.Artist ->

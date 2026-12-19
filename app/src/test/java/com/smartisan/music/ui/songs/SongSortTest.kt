@@ -96,4 +96,17 @@ class SongSortTest {
             LibraryDisplaySettings().addedTimeSortOrder,
         )
     }
+
+    @Test
+    fun addedTimeSortLabelUsesTheSameSortTitleForBothDirections() {
+        val title = "添加时间"
+        assertEquals(
+            "添加时间：倒序（最新在前）",
+            addedTimeSortOrderLabel(AddedTimeSortOrder.Descending, title),
+        )
+        assertEquals(
+            "添加时间：正序（最早在前）",
+            addedTimeSortOrderLabel(AddedTimeSortOrder.Ascending, title),
+        )
+    }
 }

@@ -1,0 +1,35 @@
+# T05 Result Block
+
+- **任务**：T05 / A5 — 云歌曲元数据接入歌词、分享、AddedTime 排序与交互文案一致性
+- **状态**：completed（T05 源码/测试已落盘；主工作区编译当前仅剩 T04/合并项错误，T05 源码无编译错误）
+- **交付物**：
+  - 云标识/分享/歌词解析：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackCloudMetadata.kt`
+  - 云歌词加载（复用共享 Repository/缓存）：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackCloudLyrics.kt`
+  - 播放页接线：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreen.kt`
+  - 分享文件优先/文本回退：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackScreenUtils.kt`
+  - 歌词设置统一文案：`app/src/main/java/com/smartisan/music/ui/playback/PlaybackCopy.kt`、`PlaybackPanels.kt`
+  - AddedTime 统一文案与排序：`app/src/main/java/com/smartisan/music/ui/songs/SongSort.kt`、`SongsPage.kt`
+  - 测试：`app/src/test/java/com/smartisan/music/ui/playback/PlaybackCloudMetadataTest.kt`、`app/src/test/java/com/smartisan/music/ui/songs/SongSortTest.kt`
+  - 本结果文件：`.harness/runs/run-20261219-netease-recovery-v1/T05/result.md`
+- **改动范围**：仅修改/新增上述 T05 owned_paths；未改 `data/netease/`、`ui/cloud/`、`navigation/`、`PlaybackService`、`structure.md`、`subagent.md`、`state.json`；未改两个 Store 的既有 DataStore key。
+- **实现要点**：
+  - 云歌曲标识：兼容 `netease:<songId>` mediaId、`netease://track/<songId>` uri、extras `com.smartisan.music.extra.NETEASE_SONG_ID`（并兼容短键 `netease_song_id`），解析顺序 extra → mediaId → uri。
+  - 云歌曲分享：`playbackShareLink()` 优先按 songId 生成 `https://music.163.com/song?id=<songId>`；无 songId 时保持既有 http(s) link 提取。保留 `tryShareAudio` 的 `content://` 文件分享优先路径，失败才走 `buildPlaybackShareText` 文本回退（歌名/歌手/专辑/链接）。新增 `MediaItem.toPlaybackShareText(...)` 便于纯 JVM 测试。
+  - 云歌词：`PlaybackScreen` 使用既有 `embeddedLyrics` `produceState` 单一状态入口；本地歌曲继续走 `NowPlayingLyricsRepository`，云歌曲按 songId 调共享 `NeteaseRepositoryProvider.get(context).lyrics(songId).rawLyric`，原始 LRC 交给既有 `parseEmbeddedLyricsText` 解析并进入既有歌词字号/行距渲染链路（`PlaybackLyricsOverlay` 与 `LocalPlaybackLyricsPreferences` 未变）。网络/仓储异常降级为无歌词，保留既有回退文案；未新增歌词缓存。
+  - 文案一致性：歌词“歌词设置/收起歌词设置/字号/行距”及字号、行距选项由 `PlaybackLyricsCopy` 统一生成并与 `PlaybackLyricsFontSize`/`PlaybackLyricsLineSpacing` enum 对齐；AddedTime 控件标题复用 `R.string.sort_by_song_update_time`，正/倒序说明由 `addedTimeSortOrderLabel` 统一生成。
+  - AddedTime：复用既有 `LibraryDisplaySettingsStore`（`added_time_sort_order` key）与 `addedTimeOrderComparator`，顺序切换与持久化逻辑未改、未新增状态源。
+- **验证**：
+  - 主工作区尝试（T03 Provider 落盘后）：运行 `JAVA_HOME=/home/kerze/work/.chuimeng-tools/jdk21 ANDROID_HOME=/home/kerze/LocStudio/.android-sdk ./gradlew :app:testDebugUnitTest --tests 'com.smartisan.music.ui.playback.*' --tests 'com.smartisan.music.ui.songs.*' --console=plain`；`compileDebugKotlin` 输出只剩两类非 T05 错误：`ui/cloud/CloudMusicPage.kt`（`launch` 未导入、`BasicText` 未导入）与 `ui/shell/tabs/MusicTabContent.kt:138:9` 缺少 `CloudMusic` 分支。输出中没有任何 T05 文件错误，说明 T05 已通过编译器解析并匹配真实 `NeteaseRepositoryProvider` 签名；但全量编译/测试仍被 T04/合并项阻塞，未能在主工作区跑完。
+  - 隔离验证：将工作区复制到 `/tmp/t05-verify`，仅在副本中临时补 `MusicDestination.CloudMusic -> Unit` 与 `NeteaseRepositoryProvider.get(context).lyrics(songId)` 最小 stub（签名与 T03 已落盘实现一致）后运行同一组测试：`BUILD SUCCESSFUL`；`PlaybackCloudMetadataTest` 11 tests、`SongSortTest` 7 tests，合计 71 tests / 0 failures / 0 errors。该验证覆盖 T05 实际落盘源码的编译与纯 JVM 行为，但**不代表主工作区当前可编译**。
+  - `git diff --check`：无输出。
+  - 测试覆盖：云 songId 解析优先级/非法值、canonical song page URL、云歌曲分享文本/无链接回退、云 LRC 解析、纯文本与空白歌词、云歌词 loader 按 songId 加载/仓储异常降级/跳过本地曲目、歌词设置文案与 enum 对齐、AddedTime 正逆序文案。
+- **接口契约（已与 T03 落盘实现核对）**：
+  - 已存在 `com.smartisan.music.data.netease.NeteaseRepositoryProvider.get(context)`，返回对象提供 `suspend fun lyrics(songId: Long, forceRefresh: Boolean = false): NeteaseLyrics`，其中 `NeteaseLyrics.rawLyric: String` 为原始 LRC；T03 确认 mediaId/uri/extras 与 T05 解析优先级兼容。
+  - Provider 内部复用 T02/T03 的 auth/session、NetEase HTTP client 与 `netease_lyrics_cache`，不得在 UI 侧再建第二份缓存；T05 已按此假设只做只读调用。
+  - `NeteaseMediaMapper` 产出 mediaId `netease:<songId>`（或写 `NETEASE_SONG_ID` extras）；T05 对两种标识均兼容（同时兼容短键 `netease_song_id`）。
+- **风险/说明**：
+  - 云歌词加载失败/无歌词时静默回退，不弹错误提示；与本地无歌词展示保持一致。首次加载前短暂显示无歌词文案。
+  - 只在 `PlaybackScreen` 的当前 `embeddedLyrics` produceState 中加载云歌词；歌曲切换由既有 key（mediaId/local uri/trackLyrics）触发，不另建状态源。
+  - 主工作区最终编译/测试需在 lead 补 `MusicTabContent.kt` 分支并落 `NeteaseRepositoryProvider` 后复跑。
+- **下一步**：由 lead 在 MERGE 修复 `CloudMusicPage.kt` 缺少的 Compose/协程导入并补 `MusicTabContent.kt` 的 `CloudMusic` 分支后，复跑 `:app:testDebugUnitTest`；T05 无其他阻塞。
+- **提交哈希**：无（未提交）

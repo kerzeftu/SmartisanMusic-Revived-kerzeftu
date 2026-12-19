@@ -21,6 +21,18 @@ internal fun AddedTimeSortOrder.toggled(): AddedTimeSortOrder {
     }
 }
 
+internal fun addedTimeSortOrderLabel(
+    order: AddedTimeSortOrder,
+    sortTitle: String,
+): String {
+    val direction =
+        when (order) {
+            AddedTimeSortOrder.Descending -> "倒序（最新在前）"
+            AddedTimeSortOrder.Ascending -> "正序（最早在前）"
+        }
+    return "$sortTitle：$direction"
+}
+
 internal fun <T> addedTimeOrderComparator(
     order: AddedTimeSortOrder,
     generationAdded: (T) -> Long,

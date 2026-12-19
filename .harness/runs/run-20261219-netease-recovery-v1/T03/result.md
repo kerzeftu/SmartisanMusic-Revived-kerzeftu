@@ -1,0 +1,43 @@
+# T03 Result Block
+
+- **任务**：T03 / A3 — 恢复网易云数据层（模型、Repository、缓存、MediaItem 映射），覆盖推荐/搜索/歌单/专辑/歌手/歌词/播放 URL，复用现有 Media3
+- **状态**：completed（代码与单元测试已落盘；主工作区整体编译被 T04 `ui/cloud/CloudMusicPage.kt` 并行错误阻塞，T03 文件自身编译无错；隔离副本中 19 个单测全部通过）
+- **交付物**：
+  - 模型：`app/src/main/java/com/smartisan/music/data/netease/model/NeteaseModels.kt`（按 APK `Lnb3`…`Lzf3`/`Lrb3`/`Lnc3`/`Lb71`/`Lz61` 恢复）、`NeteaseLyrics.kt`
+  - JSON 解析：`app/src/main/java/com/smartisan/music/data/netease/model/NeteaseJsonParser.kt`（对应 APK `Lx9.i..r` + `Lx9.m` 歌词）
+  - 缓存：`app/src/main/java/com/smartisan/music/data/netease/cache/NeteaseCache.kt`（`NeteaseCacheStore` 接口 + `NeteaseCache`；API 缓存 `netease_api_cache_v1`，歌词缓存 `netease_lyrics_cache`；TTL 读时过期）
+  - 仓储：`app/src/main/java/com/smartisan/music/data/netease/NeteaseRepository.kt`（含 `NeteaseRepositoryProvider`、`NeteaseLyricsSource`、`NeteaseHttpTransport`/`NeteaseSessionProvider` 测试缝）
+  - 映射：`app/src/main/java/com/smartisan/music/data/netease/NeteaseMediaMapper.kt`
+  - 测试：`app/src/test/java/com/smartisan/music/data/netease/model/NeteaseJsonParserTest.kt`（8）、`app/src/test/java/com/smartisan/music/data/netease/NeteaseRepositoryTest.kt`（11，含 mapper 纯逻辑）
+  - 本结果文件：`.harness/runs/run-20261219-netease-recovery-v1/T03/result.md`
+- **改动范围**：仅新增/修改 T03 owned_paths（`data/netease/model/`、`data/netease/cache/`、`data/netease/NeteaseRepository.kt`、`data/netease/NeteaseMediaMapper.kt`、对应 tests、本 T03 目录）；未改 `auth/`、`ui/`、`data/settings/`、`structure.md`、`subagent.md`、`state.json`；未改 T02 的 `NeteaseHttpClient.kt`/`NeteaseCrypto.kt`/`NeteasePreferencesStore.kt`。
+- **实现要点**：
+  - **APK 证据与端点**：从 APK 的 `Lsf3`（Repository 请求）与 `Lx9`（JSON 解析）恢复端点与请求体。覆盖：
+    - 推荐/首页：`/api/v2/banner/get`（clientType=android）、`/eapi/v3/discovery/recommend/songs`（data.dailySongs + privileges）、`/eapi/personalized/playlist`（limit，result[]）、`/eapi/toplist/detail`（list[]）、`/weapi/album/new`（area=ALL,limit,offset）、`/weapi/top/artists`（type,total,offset,limit）、`/eapi/hotsearchlist/get`、`/eapi/playlist/highquality/list`（cat,limit,lasttime）
+    - 搜索/详情：`/eapi/cloudsearch/pc`（s/type/limit/offset，兼容扁平与 `result.song.*` 分组两种返回）、`/eapi/v6/playlist/detail`（id,n=100000,s=8；tracks 少于 trackIds 时用 `/eapi/v3/song/detail` 按 trackIds 补齐）、`/eapi/v3/song/detail`（c=[{"id":…}]）、`/weapi/v1/album/{id}`、艺人（`/eapi/artist/head/info/get` + `/weapi/artist/top/song` + `/weapi/artist/albums/{id}` 合并）
+    - 歌词：`/eapi/song/lyric/v1`（id/cp=false/lv/kv/tv/rv/yv/ytv/yrv=0；解析 `lrc.lyric`、`tlyric`、`romalrc`、`nolyric`/`纯音乐，请欣赏`，并产出 `EmbeddedLyrics` 行/时间戳/翻译）
+    - 播放 URL：`/eapi/song/enhance/player/url/v1`（ids="[id]"、level=session.audioQuality（可由参数覆盖）、encodeType="flac"；解析 data[0] 的 url/br/level/freeTrialInfo；空/null URL 抛 `NeteaseApiException`，不写入缓存）
+    - 账号库：`/eapi/user/playlist`、`/eapi/album/sublist`、`/eapi/artist/sublist`、`/weapi/v1/cloud/get`、`/weapi/v1/play/record`（需登录，否则 `NeteaseApiException(-2,"请先登录网易云音乐账号")`）
+  - **缓存策略**：API 响应按 key 缓存（search 5min、playlist 30min、detail 6h、home 15min、recommend 30min、recent 5min、playback url 10min）；歌词永久缓存于 `netease_lyrics_cache`（唯一歌词缓存，T05/UI 不另建）。歌词缓存优先；强制刷新/网络失败时有缓存则回退旧缓存，无缓存则抛原始错误（不伪造成功）。首页分区并行降级（部分失败保留成功分区；全部失败抛首个错误）。
+  - **依赖 T02**：`NeteaseRepositoryProvider.get(context)` 使用 T02 已落盘的 `NeteaseHttpClient(cookieProvider/realIpProvider)` 与 `NeteasePreferencesStore.currentSnapshot()`；每次请求读取当前快照（Cookie/真实 IP/音质），未修改 T02 文件。
+  - **MediaItem 映射（APK `Lxz1.W`）**：
+    - mediaId=`netease:<songId>`；URI=`netease://track/<songId>`；MediaMetadata：title/artist/albumTitle/albumArtist/artworkUri/durationMs。
+    - extras（写在 `mediaMetadata.extras`，与现有本地库一致）：`com.smartisan.music.extra.NETEASE_SONG_ID`(Long, always)、`...NETEASE_ALBUM_ID`(Long, album.id>0)、`...NETEASE_ARTIST_ID`(Long, 首个 artist id>0)、`...NETEASE_COVER_URL`(String, album.picUrl trim 非空)、`...NETEASE_FEE`(Int, always)、`...NETEASE_REASON`(String, 非空)、`...AUDIO_QUALITY_BADGE`(仅 flac/vip 时)。
+    - badge 规则（APK `xf3.j`）：`maxBrLevel.lowercase()` ∈ {lossless,hires,jyeffect,sky,jymaster} → "flac"；否则 `fee==1` → "vip"；否则不写 badge。
+    - `NeteaseMediaMapper.mediaId/uri/qualityBadge/extrasValues/extras/toMediaItem/toMediaItems/songIdOf` 均公开；`extrasValues` 为纯 Kotlin 测试缝。
+  - **T05 接口契约**：`NeteaseRepositoryProvider.get(context).lyrics(songId, forceRefresh=false): NeteaseLyrics`（`rawLyric` 为原始 LRC，`embeddedLyrics` 也可用）；已核对 `PlaybackCloudLyrics.kt` 调用签名与 `PlaybackCloudMetadata.kt` 的 `NETEASE_SONG_ID`/`netease:` 约定一致。
+- **验证**：
+  - T03 源文件在主工作区 `:app:compileDebugKotlin` 输出中无错误（过滤 `data/netease`、`data/settings` 为空）；主工作区当前整体失败点为 T04 的 `ui/cloud/CloudMusicPage.kt`（`launch`/`BasicText`/exhaustive when 等）与 `MusicTabContent.kt:138`，不属于 T03 范围。
+  - 隔离验证（T05 同法）：工作区复制到 `/tmp/t03-verify`，仅在副本中最小修补 T04 编译错误（`CloudMusicPage.kt` import/`Text`、`MusicTabContent.kt` 增加 `CloudMusic -> Unit`），执行 `./gradlew :app:testDebugUnitTest --tests 'com.smartisan.music.data.netease.model.NeteaseJsonParserTest' --tests 'com.smartisan.music.data.netease.NeteaseRepositoryTest'`：**19 tests / 0 failures / 0 errors**（Parser 8，Repository+Mapper 11）。
+  - 覆盖：曲目/simpleSong 解包、搜索两种结构、歌单详情+trackIds 补全、横幅/热搜、歌词 LRC/翻译/纯音乐/缓存回退/强制刷新/错误不伪造、播放 URL 请求体与音质/缓存/空 URL 不缓存、首页部分降级与全部失败、未登录错误、用户歌单 uid/specialType==5、mapper mediaId/extra 键名/徽标规则。
+  - **未覆盖（JVM 限制）**：`NeteaseMediaMapper.toMediaItem` 中 `android.os.Bundle`/`android.net.Uri` 与 `NeteaseCache` 的 SharedPreferences 路径无法在无 Robolectric 的 JVM 单测执行；Bundle/Uri 组装已由编译通过保证，缓存键/去重逻辑已在源码核对（Provider 用 `NeteaseCache`）。
+  - `git diff --check`：无输出（新文件未跟踪，无空白问题）。
+- **风险/说明**：
+  - 部分 APK 端点（艺人详情合并、用户库各子接口、云盘/最近播放）在 APK 中仅有状态机与字段证据，具体请求键按 `Lsf3` 方法体恢复并在 `NeteaseRepository.kt` 注释标明；如服务端字段差异，解析器已对缺失字段容错。
+  - `playlistDetail` 在 `tracks` 缺失时会额外请求 song detail（APK 原行为），因此首次加载可能 2 次网络请求。
+  - 主工作区 `MusicTabContent.kt:138` 的 `CloudMusic` 分支与 T04 云页面接线需 lead 在 MERGE 完成；T05 已可直接调用 provider，无需再改。
+- **接口假设（供 MERGE/T04/T05 核对）**：
+  - T04 若接入真实数据：使用 `NeteaseRepositoryProvider.get(context)` 获取仓库；列表展示可直接用模型或 `NeteaseMediaMapper.toMediaItem(track)`。
+  - 未登录时 `userPlaylists/likedPlaylist/userLibrary` 返回 null 或抛 `NeteaseApiException(-2)`；UI 需按登录态调用。
+- **下一步**：lead 在 MERGE 修复 T04 `CloudMusicPage.kt`/`MusicTabContent.kt` 后复跑 `:app:testDebugUnitTest`（含 T03 两个测试类）；T03 无其他阻塞。
+- **提交哈希**：无（未提交）

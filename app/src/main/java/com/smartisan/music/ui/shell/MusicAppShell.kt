@@ -91,6 +91,7 @@ import com.smartisan.music.ui.shell.playback.peekArtworkBitmap
 import com.smartisan.music.ui.shell.playback.playbackBarSnapshot
 import com.smartisan.music.ui.shell.playback.toExternalAudioMediaItem
 import com.smartisan.music.ui.shell.tabs.MusicBottomBar
+import com.smartisan.music.ui.cloud.CloudMusicPage
 import com.smartisan.music.ui.shell.tabs.MusicTabContent
 import com.smartisan.music.ui.shell.tabs.NavigationEditorOverlay
 import com.smartisan.music.ui.shell.titlebar.MainTitleBar
@@ -193,7 +194,7 @@ private fun MusicAppShellContent(
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchDrilldownTarget by remember { mutableStateOf<SearchDrilldownTarget?>(null) }
-    var currentDestination by remember { mutableStateOf(MusicDestination.Playlist) }
+    var currentDestination by remember { mutableStateOf(MusicDestination.CloudMusic) }
     var presentedFromMore by remember { mutableStateOf(false) }
     var playlistAddModeActive by remember { mutableStateOf(false) }
     var moreSettingsPageActive by remember { mutableStateOf(false) }
@@ -572,6 +573,7 @@ private fun MusicAppShellContent(
                     MusicDestination.Songs -> !songsEditMode
                     MusicDestination.Album -> selectedAlbumId == null && !albumEditMode
                     MusicDestination.Artist -> selectedArtistTarget == null
+                    MusicDestination.CloudMusic -> true
                     else -> false
                 }
     ) {
@@ -746,6 +748,14 @@ private fun MusicAppShellContent(
                                 else -> titleBarContent(null, null, Modifier.fillMaxWidth())
                             }
                         }
+                        if (destination == MusicDestination.CloudMusic) {
+                            CloudMusicPage(
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                                onRootBack = ::returnToMore.takeIf { fromMore },
+                                bottomContentPadding =
+                                    if (hideBottomChrome) 0.dp else playbackBarOverlayHeight,
+                            )
+                        } else {
                         MusicTabContent(
                             destination = destination,
                             presentedFromMore = fromMore,
@@ -860,6 +870,7 @@ private fun MusicAppShellContent(
                             onSearchClick = ::openCurrentSearch,
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         )
+                        }
                     }
                     if (
                         destination == MusicDestination.Artist ||
@@ -1217,6 +1228,7 @@ private fun MusicAppShellContent(
 
 private val DestinationsWithOwnedTitleBar =
     setOf(
+        MusicDestination.CloudMusic,
         MusicDestination.Playlist,
         MusicDestination.More,
         MusicDestination.Genre,

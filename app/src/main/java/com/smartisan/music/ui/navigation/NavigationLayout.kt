@@ -3,7 +3,7 @@ package com.smartisan.music.ui.navigation
 /**
  * 用户可定制的主导航布局。
  *
- * [orderedDestinations] 是七个可移动内容目的地的完整排列；[bottomCount] 是排列中固定到 底栏的前缀长度。`More`
+ * [orderedDestinations] 是八个可移动内容目的地的完整排列；[bottomCount] 是排列中固定到 底栏的前缀长度。`More`
  * 不进入排列，始终作为底栏最后一项。这个表示法既没有重复状态， 也能直接映射原版“下方底栏 / 上方更多”两个交换区域。
  */
 data class NavigationLayout(
@@ -117,8 +117,9 @@ data class NavigationLayout(
 
 internal val DefaultDestinationOrder =
     listOf(
-        MusicDestination.Playlist,
+        MusicDestination.CloudMusic,
         MusicDestination.Songs,
+        MusicDestination.Playlist,
         MusicDestination.Artist,
         MusicDestination.Album,
         MusicDestination.Genre,
@@ -129,8 +130,18 @@ internal val DefaultDestinationOrder =
 internal const val MinBottomDestinationCount = 2
 internal const val MaxBottomDestinationCount = 4
 
-/** 新安装默认底栏只保留 Playlist、Songs 两个内容入口，加上固定的 More 共三项。 */
+/**
+ * 新安装默认底栏只保留 CloudMusic、Songs 两个内容入口，加上固定的 More 共三项。
+ * 云音乐作为进入应用的默认起点，本地资料库仍由 Songs 承载。
+ */
 internal const val DefaultBottomDestinationCount = 2
+
+/** 升级前版本的默认底栏内容入口；仅用于保留旧版隐藏底栏迁移结果的偏好。 */
+private val LegacyDefaultDestinationOrder =
+    listOf(
+        MusicDestination.Playlist,
+        MusicDestination.Songs,
+    )
 
 internal fun normalizedNavigationLayout(
     routes: Iterable<String>,
@@ -157,7 +168,16 @@ internal fun normalizedNavigationLayout(
 
 /** 将旧版“隐藏底栏项”设置迁移为“底栏前缀 + 更多后缀”。 */
 internal fun navigationLayoutFromHiddenTabs(hiddenRoutes: Set<String>): NavigationLayout {
-    val defaultPinned = DefaultDestinationOrder.take(DefaultBottomDestinationCount)
+    // A non-empty hidden-tab set can only come from the previous navigation model. Keep
+    // its Playlist/Songs bottom bar and let CloudMusic arrive through More instead of
+    // silently replacing a pinned library destination. Fresh installs (empty set) get
+    // the new CloudMusic/Songs default from the current layout store.
+    val defaultPinned =
+        if (hiddenRoutes.isEmpty()) {
+            listOf(MusicDestination.CloudMusic, MusicDestination.Songs)
+        } else {
+            LegacyDefaultDestinationOrder
+        }
     val requestedPinned = defaultPinned.filter { it.route !in hiddenRoutes }.toMutableList()
     defaultPinned.forEach { destination ->
         if (requestedPinned.size < MinBottomDestinationCount && destination !in requestedPinned) {

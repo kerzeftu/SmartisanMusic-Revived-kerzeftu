@@ -25,7 +25,7 @@ class NavigationSettingsTest {
 
         assertEquals(
             listOf(
-                MusicDestination.Playlist,
+                MusicDestination.CloudMusic,
                 MusicDestination.Songs,
                 MusicDestination.More,
             ),
@@ -34,6 +34,7 @@ class NavigationSettingsTest {
         assertEquals(3, layout.bottomDestinations.size)
         assertEquals(
             listOf(
+                MusicDestination.Playlist,
                 MusicDestination.Artist,
                 MusicDestination.Album,
                 MusicDestination.Genre,
@@ -49,7 +50,7 @@ class NavigationSettingsTest {
         val swapped =
             NavigationLayout()
                 .swap(
-                    MusicDestination.Playlist,
+                    MusicDestination.CloudMusic,
                     MusicDestination.Artist,
                 )
 
@@ -63,14 +64,14 @@ class NavigationSettingsTest {
         val swapped =
             NavigationLayout()
                 .swap(
-                    MusicDestination.Playlist,
+                    MusicDestination.CloudMusic,
                     MusicDestination.Songs,
                 )
 
         assertEquals(
             listOf(
                 MusicDestination.Songs,
-                MusicDestination.Playlist,
+                MusicDestination.CloudMusic,
                 MusicDestination.More,
             ),
             swapped.bottomDestinations,
@@ -119,26 +120,30 @@ class NavigationSettingsTest {
         val overflowMove = layout.move(MusicDestination.Artist, -1)
 
         assertEquals(layout, bottomMove)
-        assertEquals(layout, overflowMove)
+        assertEquals(
+            listOf(MusicDestination.Artist, MusicDestination.Playlist, MusicDestination.Album, MusicDestination.Genre, MusicDestination.LovedSongs, MusicDestination.Folder),
+            overflowMove.overflowDestinations,
+        )
     }
 
     @Test
     fun accessibilityMoveReordersWithinEachZone() {
         val layout = NavigationLayout()
 
-        val bottomMove = layout.move(MusicDestination.Playlist, 1)
+        val bottomMove = layout.move(MusicDestination.CloudMusic, 1)
         val overflowMove = layout.move(MusicDestination.Folder, -1)
 
         assertEquals(
             listOf(
                 MusicDestination.Songs,
-                MusicDestination.Playlist,
+                MusicDestination.CloudMusic,
                 MusicDestination.More,
             ),
             bottomMove.bottomDestinations,
         )
         assertEquals(
             listOf(
+                MusicDestination.Playlist,
                 MusicDestination.Artist,
                 MusicDestination.Album,
                 MusicDestination.Genre,
@@ -236,7 +241,7 @@ class NavigationSettingsTest {
 
         assertEquals(
             listOf(
-                MusicDestination.Playlist,
+                MusicDestination.CloudMusic,
                 MusicDestination.Songs,
                 MusicDestination.More,
             ),
@@ -280,6 +285,7 @@ class NavigationSettingsTest {
                 MusicDestination.Genre,
                 MusicDestination.LovedSongs,
                 MusicDestination.Folder,
+                MusicDestination.CloudMusic,
             ),
             layout.overflowDestinations,
         )
@@ -312,7 +318,7 @@ class NavigationSettingsTest {
     fun missingRememberedDestinationUsesFirstBottomDestination() {
         val settings = NavigationSettings(layout = NavigationLayout())
 
-        assertEquals(MusicDestination.Playlist to false, settings.restoredDestination())
+        assertEquals(MusicDestination.CloudMusic to false, settings.restoredDestination())
     }
 
     @Test
