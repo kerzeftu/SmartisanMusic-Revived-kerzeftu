@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "app.smartisanmusic.revived"
+        applicationId = "app.smartisanmusic.kerzeftu"
         minSdk = 27
         targetSdk = 36
         versionCode = 6
