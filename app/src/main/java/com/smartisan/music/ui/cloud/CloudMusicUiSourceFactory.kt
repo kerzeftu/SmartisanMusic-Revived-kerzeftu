@@ -13,12 +13,8 @@ import androidx.compose.ui.platform.LocalContext
  * NetEase repositories (mapping login state, home snapshot, search, playlist/album detail). Keeping the factory
  * here lets the UI compile and display truthful "unavailable" states before that adapter exists.
  */
-internal fun createCloudMusicUiSource(context: Context): CloudMusicUiSource {
-    // Reserved for the NetEase-backed adapter; no network calls are made until it is installed.
-    @Suppress("UNUSED_VARIABLE")
-    val applicationContext = context.applicationContext
-    return UnavailableCloudMusicUiSource
-}
+internal fun createCloudMusicUiSource(context: Context): CloudMusicUiSource =
+    NeteaseCloudMusicUiSource.create(context)
 
 @Composable
 internal fun rememberCloudMusicUiSource(): CloudMusicUiSource {
