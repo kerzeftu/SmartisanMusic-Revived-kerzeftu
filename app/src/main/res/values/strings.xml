@@ -13,6 +13,7 @@
     <string name="tab_artist">艺术家</string>
     <string name="tab_album">专辑</string>
     <string name="tab_song">歌曲</string>
+    <string name="tab_cloud_music">云音乐</string>
     <string name="new_playlist">新建播放列表</string>
     <string name="no_playlist">暂无播放列表</string>
     <string name="create_playlist">可以在此创建自己的播放列表</string>

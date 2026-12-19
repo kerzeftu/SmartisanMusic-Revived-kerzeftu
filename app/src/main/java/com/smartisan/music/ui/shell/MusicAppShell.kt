@@ -56,8 +56,10 @@ import com.smartisan.music.data.settings.ThemeSettingsStore
 import com.smartisan.music.data.settings.restoredDestination
 import com.smartisan.music.isExternalAudioLaunchItem
 import com.smartisan.music.platform.media.audioMediaItemUri
+import com.smartisan.music.playback.LocalPlaybackBrowser
 import com.smartisan.music.playback.LocalPlaybackController
 import com.smartisan.music.playback.ProvidePlaybackController
+import com.smartisan.music.playback.replaceQueueAndPlay
 import com.smartisan.music.playback.artworkRequestKey
 import com.smartisan.music.playback.await
 import com.smartisan.music.playback.deduplicateQueueCandidates
@@ -92,6 +94,7 @@ import com.smartisan.music.ui.shell.playback.playbackBarSnapshot
 import com.smartisan.music.ui.shell.playback.toExternalAudioMediaItem
 import com.smartisan.music.ui.shell.tabs.MusicBottomBar
 import com.smartisan.music.ui.cloud.CloudMusicPage
+import com.smartisan.music.ui.cloud.resolveCloudPlaybackMediaItem
 import com.smartisan.music.ui.shell.tabs.MusicTabContent
 import com.smartisan.music.ui.shell.tabs.NavigationEditorOverlay
 import com.smartisan.music.ui.shell.titlebar.MainTitleBar
@@ -139,6 +142,7 @@ private fun MusicAppShellContent(
 ) {
     val context = LocalContext.current
     val controller = LocalPlaybackController.current
+    val browser = LocalPlaybackBrowser.current
     val scope = rememberCoroutineScope()
     val favoriteRepository =
         remember(context.applicationContext) {
@@ -754,6 +758,31 @@ private fun MusicAppShellContent(
                                 onRootBack = ::returnToMore.takeIf { fromMore },
                                 bottomContentPadding =
                                     if (hideBottomChrome) 0.dp else playbackBarOverlayHeight,
+                                onTrackPlay = { track ->
+                                    val activeBrowser = browser
+                                    if (activeBrowser == null) {
+                                        Toast.makeText(
+                                            context,
+                                            "播放器尚未就绪，请稍后再试",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        scope.launch {
+                                            runCatching { resolveCloudPlaybackMediaItem(context, track) }
+                                                .onSuccess { item ->
+                                                    activeBrowser.replaceQueueAndPlay(listOf(item))
+                                                }
+                                                .onFailure { error ->
+                                                    Toast.makeText(
+                                                        context,
+                                                        error.message?.takeIf { it.isNotBlank() }
+                                                            ?: "歌曲播放地址获取失败",
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                                }
+                                        }
+                                    }
+                                },
                             )
                         } else {
                         MusicTabContent(

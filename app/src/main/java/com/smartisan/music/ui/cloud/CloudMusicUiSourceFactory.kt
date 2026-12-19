@@ -6,15 +6,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 
 /**
- * Integration seam between the CloudMusic UI and the NetEase data layer.
- *
- * [createCloudMusicUiSource] currently returns [UnavailableCloudMusicUiSource] because the data layer has not
- * been wired into this package yet. At integration time it should return a [CloudMusicUiSource] backed by the
- * NetEase repositories (mapping login state, home snapshot, search, playlist/album detail). Keeping the factory
- * here lets the UI compile and display truthful "unavailable" states before that adapter exists.
+ * Integration seam between the CloudMusic UI and the NetEase data layer. Returns the
+ * application-scoped adapter backed by the recovered NetEase repositories (login state,
+ * home snapshot, search and playlist/album detail).
  */
 internal fun createCloudMusicUiSource(context: Context): CloudMusicUiSource =
-    NeteaseCloudMusicUiSource.create(context)
+    NeteaseCloudMusicUiSource.getInstance(context)
 
 @Composable
 internal fun rememberCloudMusicUiSource(): CloudMusicUiSource {

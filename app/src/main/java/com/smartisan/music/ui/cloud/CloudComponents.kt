@@ -301,9 +301,20 @@ internal fun CloudCollectionRow(collection: CloudCollection, modifier: Modifier 
 }
 
 @Composable
-internal fun CloudTrackCard(track: CloudTrack, modifier: Modifier = Modifier) {
+internal fun CloudTrackCard(
+    track: CloudTrack,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
+    val clickModifier = if (onClick != null) Modifier.cloudClickable(onClick = onClick) else Modifier
     Row(
-        modifier = modifier.width(208.dp).clip(RoundedCornerShape(10.dp)).background(colorResource(R.color.surface_raised)).padding(10.dp),
+        modifier =
+            modifier
+                .width(208.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colorResource(R.color.surface_raised))
+                .then(clickModifier)
+                .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CloudArtworkPlaceholder(size = 40.dp)

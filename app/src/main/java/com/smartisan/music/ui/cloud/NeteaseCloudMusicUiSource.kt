@@ -55,10 +55,19 @@ internal class NeteaseCloudMusicUiSource private constructor(
     override suspend fun loadHome(): CloudLoadResult<CloudHomeSnapshot> = runCatching {
         val feed = repository.homeFeed()
         val session = auth.currentSession()
-        val recent = if (session.isLoggedIn) runCatching { repository.userLibrary().recentTracks }.getOrDefault(emptyList()) else emptyList()
+        val library = if (session.isLoggedIn) runCatching { repository.userLibrary() }.getOrNull() else null
+        val recentCollections = library?.let { lib ->
+            (lib.createdPlaylists.map { it.toUi(CloudCollectionKind.Playlist) } +
+                lib.subscribedPlaylists.map { it.toUi(CloudCollectionKind.Playlist) } +
+                lib.savedAlbums.map { it.toUi() })
+                .distinctBy { collection -> collection.kind to collection.id }
+                .take(MaxRecentCollections)
+        }.orEmpty()
+        val profile = session.profile ?: library?.profile
         CloudHomeSnapshot(
-            account = session.profile?.let { CloudAccountState.SignedIn(it.toUi()) } ?: CloudAccountState.SignedOut,
-            recentTracks = recent.map { it.toUi() },
+            account = profile?.let { CloudAccountState.SignedIn(it.toUi()) } ?: CloudAccountState.SignedOut,
+            recentTracks = library?.recentTracks.orEmpty().map { it.toUi() },
+            recentCollections = recentCollections,
             dailyRecommendation = CloudDailyRecommendation(tracks = feed.dailySongs.map { it.toUi() }, summary = "根据你的口味推荐"),
             recommendedPlaylists = feed.recommendedPlaylists.map { it.toUi(CloudCollectionKind.Playlist) },
             exploreKeywords = listOf("新歌", "排行榜", "ACG", "纯音乐"),
@@ -91,8 +100,20 @@ internal class NeteaseCloudMusicUiSource private constructor(
     }
 
     companion object {
-        fun create(context: Context): NeteaseCloudMusicUiSource {
-            val app = context.applicationContext
+        private const val MaxRecentCollections = 12
+
+        @Volatile
+        private var instance: NeteaseCloudMusicUiSource? = null
+
+        /** Application-scoped singleton so login state and QR polling survive UI recompositions. */
+        fun getInstance(context: Context): NeteaseCloudMusicUiSource {
+            instance?.let { return it }
+            return synchronized(this) {
+                instance ?: create(context.applicationContext).also { instance = it }
+            }
+        }
+
+        private fun create(app: Context): NeteaseCloudMusicUiSource {
             val store = NeteasePreferencesStore(app)
             val client = NeteaseHttpClient(cookieProvider = { store.currentSnapshot().cookies })
             val auth = NeteaseAuthRepository(client, store)

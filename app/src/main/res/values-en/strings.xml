@@ -13,6 +13,7 @@
     <string name="tab_artist">Artists</string>
     <string name="tab_album">Albums</string>
     <string name="tab_song">Songs</string>
+    <string name="tab_cloud_music">Cloud Music</string>
     <string name="new_playlist">New playlist</string>
     <string name="no_playlist">No playlists</string>
     <string name="create_playlist">Create your own playlists here</string>

@@ -290,7 +290,12 @@ private fun CloudHomeScreen(
                                 } else {
                                     item {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            items(daily.tracks) { track -> CloudTrackCard(track) }
+                                            items(daily.tracks) { track ->
+                                                CloudTrackCard(
+                                                    track,
+                                                    onClick = onTrackPlay?.let { play -> { play(track) } },
+                                                )
+                                            }
                                         }
                                     }
                                 }

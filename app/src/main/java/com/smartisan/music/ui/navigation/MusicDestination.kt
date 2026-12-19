@@ -13,11 +13,9 @@ enum class MusicDestination(
 ) {
     CloudMusic(
         route = "cloud_music",
-        // Placeholder until the cloud tab label resource is added at integration time.
-        labelRes = R.string.app_name,
-        // Placeholder until the cloud tab selector is restored at integration time.
-        bottomIconRes = R.drawable.tabbar_album_selector,
-        overflowIconRes = R.drawable.morepage_album_selector,
+        labelRes = R.string.tab_cloud_music,
+        bottomIconRes = R.drawable.tabbar_cloud_selector,
+        overflowIconRes = R.drawable.morepage_cloud_selector,
     ),
     Playlist(
         route = "playlist",
